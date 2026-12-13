@@ -32,6 +32,18 @@ def fixture(directory, key, extra=None):
 
 
 class ToolInstallerTests(unittest.TestCase):
+    def test_v4_tools_are_optional_separate_and_only_include_one_validator(self):
+        with TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            cache = Path(temp)
+            entries = {k: fixture(cache, k) for k in ("routed", "format")}
+            target = cache / "installed"
+            with patch.dict(installer.TOOLS, entries):
+                installer.install(list(entries), target, cache)
+                fmt = target / entries["format"].directory
+                self.assertTrue((fmt / "skill_zh-cn" / "validate-source.js").is_file())
+                self.assertFalse((fmt / "bridge.run").exists())
+                self.assertNotEqual(entries["routed"].directory, installer.TOOLS["eprj3"].directory)
+
     def test_dry_run_does_not_fetch_or_create_directory(self):
         with TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
             target = Path(temp) / "missing"

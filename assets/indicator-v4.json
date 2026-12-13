@@ -1,0 +1,41 @@
+{
+  "name": "indicator-lab",
+  "notes": ["Control-path fixture only. No qualified MPN, current source or production approval."],
+  "board": {"width": 620, "height": 400, "layers": 2},
+  "blocks": [{"title": "STATUS", "parts": ["J1", "R1", "D1"]}],
+  "powers": {"GND": "down"},
+  "parts": [
+    {"id": "J1", "name": "3V3 logic input", "value": "1x02",
+     "symbol": {"name": "STATUS_HDR", "designator": "J", "pins": ["1:IN", "2:GND"]},
+     "footprint": {"name": "HDR_TEST_1X02", "designator": "J",
+       "pads": [[1, 0, 50, 76, 76, 42], [2, 0, -50, 76, 76, 42]], "outline": [-50, -100, 50, 100]},
+     "pins": {"1": "IN", "2": "GND"}},
+    {"id": "R1", "symbol": "RES", "footprint": "R0603", "name": "470R", "value": "470R",
+     "pins": {"1": "IN", "2": "ANODE"}},
+    {"id": "D1", "symbol": "LED", "footprint": "LED0603", "name": "LED RED", "value": "RED",
+     "pins": {"1": "ANODE", "2": "GND"}, "polarity": {"1": "+", "2": "-"}}
+  ],
+  "expect": {"valueRange": [{"ref": "R1", "min": "390R", "max": "560R"}]},
+  "sch": {
+    "place": {"J1": [260, 420, 0], "R1": [480, 420, 0], "D1": [700, 420, 0]},
+    "wires": [
+      {"net": "IN", "points": [[240, 420], [200, 420], [200, 490], [460, 490], [460, 420]]},
+      {"net": "ANODE", "points": [[500, 420], [680, 420]]},
+      {"net": "GND", "points": [[280, 420], [280, 340]]},
+      {"net": "GND", "points": [[720, 420], [720, 340]]}
+    ],
+    "flags": [{"net": "GND", "at": [280, 340], "kind": "down"}, {"net": "GND", "at": [720, 340], "kind": "down"}]
+  },
+  "pcb": {
+    "mode": "routed",
+    "rules": {"clearance": 8, "trackWidth": 10, "edgeClearance": 14, "minDrill": 12, "minRing": 5, "minAngle": 45},
+    "place": {"J1": [100, 230, 0], "R1": [280, 280, 0], "D1": [460, 280, 180]},
+    "tracks": [
+      {"net": "IN", "layer": 1, "width": 12, "points": [[100, 280], [250.34, 280]]},
+      {"net": "ANODE", "layer": 1, "width": 12, "points": [[309.66, 280], [428.9, 280]]},
+      {"net": "GND", "layer": 1, "width": 16, "points": [[491.1, 280], [530, 241.1]]},
+      {"net": "GND", "layer": 2, "width": 16, "points": [[530, 241.1], [530, 200], [510, 180], [100, 180]]}
+    ],
+    "vias": [{"net": "GND", "at": [530, 241.1], "diameter": 28, "drill": 14}]
+  }
+}

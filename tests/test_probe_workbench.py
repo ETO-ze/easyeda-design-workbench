@@ -43,6 +43,11 @@ class ProbeTests(unittest.TestCase):
             inventory = probe.inspect_install(root / "missing-tools", root / "missing-skills")
             self.assertEqual([], list(root.iterdir()))
         self.assertFalse(inventory["offline_engine"]["entry_present"])
+        self.assertFalse(inventory["v4"]["routed_entry_present"])
+        self.assertFalse(inventory["v4"]["validator_present"])
+        self.assertEqual(inventory["v4"]["connection"], "not_probed")
+        for name in ("easyeda-cli", "easyeda-eprj3", "easyeda-format"):
+            self.assertFalse(inventory["skill_files_present"][name])
         self.assertIsNone(inventory["offline_engine"]["version_from_manifest"])
         self.assertFalse(inventory["offline_engine"]["node_on_path"])
         self.assertFalse(inventory["copper_checker"]["entry_present"])

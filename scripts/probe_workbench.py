@@ -1,4 +1,4 @@
-"""Print a read-only inventory of a local EasyEDA workbench (Python 3.9+)."""
+"""Print a read-only inventory of a local EasyEDA workbench (Python 3.10+)."""
 
 import argparse
 import http.client
@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 SKILLS = (
+    "easyeda-cli", "easyeda-eprj3", "easyeda-format",
     "easyeda-api", "easyeda-project-guardian", "easyeda-schematic-audit",
     "easyeda-cardwallet-placement", "easyeda-pcb-routing", "easyeda-design-workbench",
 )
@@ -83,6 +84,10 @@ def inspect_install(tools_dir, skills_dir):
     except PackageNotFoundError:
         shapely = None
     return {
+        "v4": {"routed_entry_present": (tools_dir / "eprj3-v2.2.11/scripts/build.js").is_file(),
+               "validator_present": (tools_dir / "format-dd668f5/skill_zh-cn/validate-source.js").is_file(),
+               "default_pin_present": (Path.home() / ".codex/easyeda-tools/client.json").is_file(),
+               "connection": "not_probed", "next": "native --mcp --require-connected"},
         "offline_engine": {"entry_present": (engine / "scripts/make-board.js").is_file(),
                            "version_from_manifest": package.get("version"),
                            "manifest_issue": manifest_issue, "node_on_path": bool(shutil.which("node"))},

@@ -6,6 +6,8 @@
 
 **[看 StopKey R1 整机案例](references/stopkey-r1.md)**：一块带 4.2 英寸墨水屏、USB-C 和面板键的板，边框标为 160 × 92 mm，导出却是 162.2 × 94.2 mm。案例也记录了外壳只导出螺丝柱的问题，附修正图、两件原生 STL 和可复查的尺寸数据。[模型绑定、生产板与装配页分离、开孔验收](references/native-assembly.md)
 
+**[V4 原生 CLI / MCP 实测指南](references/native-v4.md)** · **[PCB 规则、设计和制造包验收](references/pcb-review.md)**。新增可重跑的指示灯演示：从 3 个器件的原理图和实际布线，到嘉立创 4.1.128 内核对、同步、重开、导出 Gerber，再独立核对铜和钻孔。不会用真实项目做写入测试。
+
 ## 从哪里开始
 
 有 Python 3.10+ 即可运行环境自检、焊盘网名和安装孔检查。Windows 中可把以下 `python` 换成 `py`。要在 Codex 中以 skill 使用，将本仓库克隆到自己的技能目录，默认是 `~/.codex/skills/easyeda-design-workbench`（PowerShell 示例）；也可以克隆到普通目录，直接使用命令行。
@@ -32,26 +34,43 @@ python scripts/workbench.py draft blink-draft
 
 默认工具目录是 `~/.codex/easyeda-tools`；支持 `CODEX_HOME` 和显式的 `--tools-dir`。下载校验固定 SHA-256，已有目录不会被覆盖。只安装 `api-docs` 不会启动或连接 Gateway，在线写板需另外打开客户端、连接官方扩展并确认目标文档。无需拥有作者机器上的任何私有 skill。
 
-**第一次连桌面编辑器：** 在专业版装好 [Run API Gateway](https://jlc-ext.com/item/oshwhub/run-api-gateway)，按[官方桥的启动步骤](https://github.com/easyeda/easyeda-api-skill/blob/998c0e304afaa813540b7446489982bc5256d37e/SKILL.md#quick-start)启动本机桥，打开要处理的文档，再运行 `python scripts/workbench.py context`。已有可用桥就复用，不要额外启动。多窗口时按返回的 ID 加 `--window ID`；如果桥选择了非默认端口，给 `doctor` 和 `context` 加相同的 `--port`。不要公开转发桥端口。
+**连接 V3：** 在专业版装好 [Run API Gateway](https://jlc-ext.com/item/oshwhub/run-api-gateway)，按[官方桥的启动步骤](https://github.com/easyeda/easyeda-api-skill/blob/998c0e304afaa813540b7446489982bc5256d37e/SKILL.md#quick-start)启动本机桥，打开要处理的文档，再运行 `python scripts/workbench.py context`。已有可用桥就复用，不要额外启动。多窗口时按返回的 ID 加 `--window ID`；如果桥选择了非默认端口，给 `doctor` 和 `context` 加相同的 `--port`。不要公开转发桥端口。
+
+**连接 V4：** 已安装支持 CLI 的桌面版时，使用可信的应用程序绝对路径，按[部署说明](references/native-v4.md)核实版本和本机签名。以下在工作台目录执行；Windows 可改用 `py -3`，并替换示例路径。读取旧工程须用副本。
+
+```sh
+python scripts/workbench.py native --exe "D:/trusted-v4/lceda-pro.exe" --mcp --require-connected
+python scripts/install_tools.py --tools routed format copper --apply
+python scripts/workbench.py indicator offline-trial
+python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --pcb PCB1 --rules assets/prototype-2l.json --contract assets/indicator-pins.json
+```
+
+前三个步骤分别是连接探测、安装可选工具、生成离线工程。只想离线体验可略过连接探测；检查几何前装好 Shapely 2.x。桌面回归另用 `indicator desktop-trial --exercise-client --exe 可信程序绝对路径`，只接受空闲、已连接的 4.1.128 离线桌面和新目录；会在**刚生成的测试工程**中同步、保存并导出，不接受现有板。
 
 ## 按任务选择
 
 | 我想做什么 | 入口（均接在 `python scripts/workbench.py` 后） | 输出能证明什么 |
 |---|---|---|
 | 知道现在能做到哪一步 | `doctor` | 本机工具是否在盘、回环桥和窗口状态；不会把“有进程”报成“可写当前板”。 |
+| V4 本机 CLI 与 MCP | `native --mcp --require-connected` | 探测真实 MCP 握手与 doctor，比较桥版本。默认使用个人固定的客户端清单，也可加 `--exe`。 |
+| V4 在线只查当前页 | `native --session ID --project 绝对路径 --inspect` | 核实会话、工程与文档；`--drc pcb --document UUID` 对指定页检查，不自动切换。 |
 | 在线确认“你看到的是哪块板” | `context` 或 `context --window ID` | 通过 Gateway 固定的只读调用核对工程、当前文档和窗口回包；不自动切换窗口。 |
 | 从引脚、器件和网络生成草案 | `draft my-board --design design.json` | 新目录中的 V4 原理图、PCB 初排、网表和报告。目标已存在则拒绝覆盖。未布铜不可直接下单。 |
 | 核对显示屏、LED 等接口接线定义 | `pins backup.zip assets/oled-pins.json --pcb PCB1` | 读取旧版 EPRU 备份，用位号及**物理焊盘号**报出预期和实际网名；不会把 GPIO 编号当成焊盘号。 |
+| 核对引脚、板框、线宽、转角、孔和连通 | `review board.epro2 --pcb PCB1 --rules rules.json --contract pins.json` | 顶面器件、简单双层布线的名义几何；`pins` 和 `review` 也支持完整 `.epcb2`。 |
+| 准备制造验收表 | 在上述 `review` 命令加 `--prepare-fab prep` | 生成待复核的孔表与焊盘表，未声明脚位不猜网名。须人工核对坐标、NC 和制造层别后才能交给 `fab`。 |
+| 同时验收板框、钻孔和实铜 | `fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir fab-review` | 将预期、实铜和钻孔绑定到同一个 ZIP；层别和镀层必须有证据。见[格式与限制](references/pcb-review.md)。 |
 | 查安装孔偏移、孔径差 39.37 倍、USB 装反 | `mechanics intent.json measured.json` | 统一 mm/mil，给出每个孔的中心/孔径误差，并检查接口面别和插入方向。需从结构图和 PCB 分别取得输入；不代替 3D 干涉检查。 |
 | 查实际铜层上的断路、短路、孔型问题 | `copper fab.zip pads.json --out copper-report.json` | 独立预期焊盘与受支持双层 Gerber/PTH/NPTH 是否一致。多层或不支持的文件不能算通过。 |
 | 查两片壳合上后外廓是否正确 | `shell-size rear.stl front.stl --unit mm --expected-mm 160 92 33.2 --tolerance-mm 0.01` | 按导出时的坐标合并 STL 的轴向边界，逐轴比较；不会自动对齐布局，也不检查壁面和开口。数值只适用于本例。 |
 
-对于 `pins`、`mechanics` 和 `copper`，退出码 **0** = 所声明范围通过，**1** = 有实际差异，**2** = 输入不足或不支持。`doctor` 是能力清单，应查看 JSON 内的状态。安装孔样例是合成的；OLED 引脚表只是格式示例，套用前须核实器件的具体封装版本。
+对于 `pins`、`mechanics`、`copper`、`review` 和 `fab`，退出码 **0** = 所声明范围通过，**1** = 有实际差异，**2** = 输入不足或不支持。检查器报告 `UNSUPPORTED` 表示未覆盖；`review` 也会将它记成阻断项（1）。自动报告的 `HOLD` 不是下单批准。`doctor` 是能力清单，应查看 JSON 内的状态。安装孔样例是合成的；OLED 引脚表只是格式示例，套用前须核实器件的具体封装版本。
 
 ## 已验证到哪一步
 
 | 实测对象 | 结果 |
 |---|---|
+| V4 原生联调 | 4.1.128 测试工程保存重开后，两侧严格检查均为 true 且明细为空；6 焊盘、3 物理镀孔与预期一致。保留未覆铜警告；不证明实物功能。 |
 | 官方离线生成器 · LED 小板 | 生成 1 页、4 个器件、4 个网络的原理图和 4 个封装的 PCB。独立核对 8 个引脚；初排后尚有 3 个多焊盘网络待布。 |
 | 焊盘分配 | 在一个旧版导出样本上核对 11 个指定焊盘；错误网名的反例可复现。仓库测试使用合成数据，不发布原始工程。 |
 | 机械验收 | 包含等值 mm/mil、误把数字当 mil、镜像、参考系不一致、连接器面别与插入方向等正反例。 |
@@ -60,9 +79,10 @@ python scripts/workbench.py draft blink-draft
 
 ```sh
 python -B -m unittest discover -s tests -v
+node --test tests/current-document.test.cjs
 ```
 
-CI 在 Windows/Linux 运行本仓库离线测试，并在 Linux 用固定版本的工具重新生成示例和运行上游铜层正反例。它不连接真实桌面或验证实物板。
+CI 在 Windows/Linux 运行离线测试，并在 Linux 用固定工具重新生成两种示例、运行上游铜层正反例及本仓库的制造包测试（正常、断线、镀孔不明、预期网名错误）。它不连接真实桌面或验证实物板。已安装铜层工具时可用 `python -B tests/integration_fab.py --tools-dir 你的工具目录` 重跑后四例。
 
 ## 能做什么优化
 

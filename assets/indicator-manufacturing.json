@@ -1,0 +1,13 @@
+{
+  "provenance": "Indicator design, 620 x 400 mil; canvas mm from the top left, Y down, tolerance is numeric only.",
+  "board": {
+    "widthMm": 15.748, "heightMm": 10.16, "expectedCopperLayers": 2,
+    "outlinePointsMm": [[0,0],[15.748,0],[15.748,10.16],[0,10.16],[0,0]]
+  },
+  "toleranceMm": 0.001,
+  "holes": [
+    {"id":"J1.1","kind":"pin","shape":"ROUND","xMm":2.54,"yMm":3.048,"diameterMm":1.0668,"totalLengthMm":1.0668,"rotationCanvasDeg":0,"plated":true},
+    {"id":"J1.2","kind":"pin","shape":"ROUND","xMm":2.54,"yMm":5.588,"diameterMm":1.0668,"totalLengthMm":1.0668,"rotationCanvasDeg":0,"plated":true},
+    {"id":"GND.V1","kind":"via","shape":"ROUND","xMm":13.462,"yMm":4.03606,"diameterMm":0.3556,"totalLengthMm":0.3556,"rotationCanvasDeg":0,"plated":true}
+  ]
+}

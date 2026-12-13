@@ -4,3 +4,13 @@ __pycache__/
 .DS_Store
 /blink-draft/
 /copper-report*.json
+/offline-trial/
+/desktop-trial/
+/fab-review/
+/second-review/
+/verified-v1/
+/prep/
+/run-01/
+/.integration-tools/
+/copper-cases/
+/trial/

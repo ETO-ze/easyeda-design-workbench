@@ -1,0 +1,17 @@
+{
+  "schema": "easyeda-copper-expected/v1",
+  "unit": "mm", "frame": "gerber",
+  "expectedPadCount": 6, "minPadCoverage": 0.999, "rejectUnassignedIslands": true,
+  "files": {
+    "top": "Gerber_TopLayer.GTL", "bottom": "Gerber_BottomLayer.GBL",
+    "pth": ["Drill_PTH_Through.DRL", "Drill_PTH_Through_Via.DRL"], "npth": []
+  },
+  "pads": [
+    {"id":"J1.1","ref":"J1","pin":"1","net":"IN","layers":[1,2],"x":2.54,"y":7.112,"width":1.9304,"height":1.9304,"shape":"circle"},
+    {"id":"J1.2","ref":"J1","pin":"2","net":"GND","layers":[1,2],"x":2.54,"y":4.572,"width":1.9304,"height":1.9304,"shape":"circle"},
+    {"id":"R1.1","ref":"R1","pin":"1","net":"IN","layers":[1],"x":6.358636,"y":7.112,"width":0.8064754,"height":0.8640064,"shape":"rect"},
+    {"id":"R1.2","ref":"R1","pin":"2","net":"ANODE","layers":[1],"x":7.865364,"y":7.112,"width":0.8064754,"height":0.8640064,"shape":"rect"},
+    {"id":"D1.1","ref":"D1","pin":"1","net":"ANODE","layers":[1],"x":10.89406,"y":7.112,"width":0.849884,"height":0.94996,"rotation":180,"shape":"rect"},
+    {"id":"D1.2","ref":"D1","pin":"2","net":"GND","layers":[1],"x":12.47394,"y":7.112,"width":0.849884,"height":0.94996,"rotation":180,"shape":"rect"}
+  ]
+}

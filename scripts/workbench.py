@@ -1,6 +1,7 @@
 """One command for environment, draft creation, design intent, and copper checks."""
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -28,6 +29,22 @@ def run(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
     doctor = sub.add_parser("doctor", help="read-only environment snapshot; no project edits")
     doctor.add_argument("--port", type=int, default=49620, help="Gateway port 49620-49629")
+    native = sub.add_parser("native", help="read-only V4 CLI and optional stdio MCP diagnostics")
+    native.add_argument("--exe", type=Path, help="trusted absolute desktop executable (not an installer)")
+    native.add_argument("--mcp", action="store_true", help="initialize MCP stdio and call doctor")
+    native.add_argument("--session", help="verify exact live session with --project")
+    native.add_argument("--project", type=Path, help="absolute project file for --session")
+    native.add_argument("--inspect", action="store_true", help="read focused document identity; no tab switching")
+    native.add_argument("--drc", choices=("pcb", "sch"), help="strict gate and details for an explicit --document")
+    native.add_argument("--document", help="pinned focused document UUID for --drc")
+    native.add_argument("--show-paths", action="store_true", help="include personal project paths and titles")
+    native.add_argument("--require-connected", action="store_true", help="fail if bridge is offline")
+    native.add_argument("--source", type=Path, nargs="+", help="also check complete V4 source files")
+    indicator = sub.add_parser("indicator", help="create a new routed regression fixture only")
+    indicator.add_argument("dest", type=Path)
+    indicator.add_argument("--exercise-client", action="store_true",
+                           help="open, sync, save, reopen and check a Gerber export of only the new sample")
+    indicator.add_argument("--exe", type=Path, help="trusted absolute V4.1.128 executable")
     context = sub.add_parser("context", help="read current project and document IDs from a pinned Gateway window")
     context.add_argument("--port", type=int, default=49620)
     context.add_argument("--window", help="exact window ID; required to disambiguate multiple windows")
@@ -35,9 +52,15 @@ def run(argv=None):
     demo.add_argument("dest", type=Path, help="fresh directory that does not already exist")
     demo.add_argument("--design", type=Path, help="design.json (default: official blink fixture)")
     pins = sub.add_parser("pins", help="compare expected electrical names on selected PCB pads")
-    pins.add_argument("source", type=Path, help="EPRU or ZIP backup")
+    pins.add_argument("source", type=Path, help="EPRU/ZIP/.epro2 backup or complete V4 .epcb2")
     pins.add_argument("contract", type=Path)
     pins.add_argument("--pcb", required=True, help="board UUID or unique board name")
+    review = sub.add_parser("review", help="screen supported two-layer source geometry against explicit rules")
+    review.add_argument("source", type=Path, help="EPRU/ZIP/.epro2 backup or .epcb2")
+    review.add_argument("--pcb", required=True, help="exact PCB UUID or unique title")
+    review.add_argument("--rules", type=Path, required=True, help="explicit rule profile with units")
+    review.add_argument("--contract", type=Path, help="also compare independent designator → pin → net intent")
+    review.add_argument("--prepare-fab", type=Path, help="new directory for unconfirmed geometry/pad templates")
     mech = sub.add_parser("mechanics", help="compare measured mechanical features against intent")
     mech.add_argument("intent", type=Path)
     mech.add_argument("measured", type=Path)
@@ -47,15 +70,41 @@ def run(argv=None):
     cop.add_argument("fab", type=Path)
     cop.add_argument("expected", type=Path)
     cop.add_argument("--out", type=Path, required=True, help="new report path")
+    fab = sub.add_parser("fab", help="cross-check a real two-layer export against geometry and copper intent")
+    fab.add_argument("archive", type=Path)
+    fab.add_argument("--geometry", type=Path, required=True, help="outline and hole expectations")
+    fab.add_argument("--pads", type=Path, required=True, help="independent physical pad map")
+    fab.add_argument("--contract", type=Path, help="also check selected schematic pin intent")
+    fab.add_argument("--out-dir", type=Path, required=True, help="new report directory")
     args = parser.parse_args(argv)
     tools = args.tools_dir.resolve()
     py = [sys.executable, "-B"]
+    if args.action in {"native", "indicator", "fab"}:
+        try:
+            if args.action == "fab":
+                from fab_review import audit
+                result = audit(tools, args.archive, args.geometry, args.pads, args.out_dir, args.contract)
+                print(json.dumps(result, indent=2))
+                return 0 if result["passed"] else 1
+            if args.action == "native":
+                from native_client import diagnose
+                return diagnose(args)
+            from indicator import build
+            return build(args, tools)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError) as exc:
+            parser.exit(2, f"Check stopped: {exc}\n")
     if args.action == "doctor":
         cmd = py + [HERE / "probe_workbench.py", "--tools-dir", tools, "--port", str(args.port)]
     elif args.action == "context":
         cmd = py + [HERE / "read_context.py", "--port", str(args.port)]
         if args.window is not None:
             cmd += ["--window", args.window]
+    elif args.action == "review":
+        cmd = py + [HERE / "review_pcb.py", args.source, "--pcb", args.pcb, "--rules", args.rules]
+        if args.contract is not None:
+            cmd += ["--contract", args.contract]
+        if args.prepare_fab is not None:
+            cmd += ["--prepare-fab", args.prepare_fab]
     elif args.action == "pins":
         cmd = py + [HERE / "check_pcb_pins.py", args.source, args.contract, "--pcb", args.pcb]
     elif args.action == "mechanics":

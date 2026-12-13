@@ -13,7 +13,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install "shapely>=2,<3"
       - run: python -B -m unittest discover -s tests -v
+      - run: node --test tests/current-document.test.cjs
       - run: python scripts/workbench.py mechanics assets/mechanics-intent.json assets/mechanics-measured.json
   offline-integration:
     runs-on: ubuntu-latest
@@ -25,8 +30,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python scripts/install_tools.py --tools-dir .integration-tools --tools eprj3 copper --apply
+      - run: python scripts/install_tools.py --tools-dir .integration-tools --tools eprj3 copper routed format --apply
       - run: python -m pip install "shapely>=2,<3"
       - run: python scripts/workbench.py --tools-dir .integration-tools draft blink-draft
+      - run: python scripts/workbench.py --tools-dir .integration-tools indicator trial
+      - run: python scripts/workbench.py pins trial/indicator-lab/pcb/PCB1.epcb2 assets/indicator-pins.json --pcb PCB1
+      - run: python scripts/workbench.py review trial/indicator-lab/pcb/PCB1.epcb2 --pcb PCB1 --rules assets/prototype-2l.json --contract assets/indicator-pins.json --prepare-fab trial/intent
       - run: python -m unittest discover -s .integration-tools/easyeda-pcb-design-bc3c736/tests -v
       - run: python .integration-tools/easyeda-pcb-design-bc3c736/scripts/run_copper_benchmarks.py --out-dir copper-cases
+      - run: python -B tests/integration_fab.py --tools-dir .integration-tools

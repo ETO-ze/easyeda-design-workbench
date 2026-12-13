@@ -115,9 +115,57 @@ class CheckPcbPinsTest(unittest.TestCase):
     def test_contradictory_same_ticket_is_an_input_error(self):
         self.assert_input_error(self.invoke(board() + [pad("VCC", 1)]))
 
+    def test_different_type_can_supersede_an_earlier_component_id(self):
+        lines = board() + [record("STRING", {"text": "not a component"}, "component-1", 5)]
+        self.assertEqual(self.verdict(self.invoke(lines), 1)["pins"][0]["result"], "missing-designator")
+
+    def test_client_tie_breaker_uses_document_header_not_file_order(self):
+        def log(client, net):
+            head = record("DOCHEAD", {"docType": "PCB", "uuid": "pcb-a", "client": client})
+            return [head] + board(net=net)[1:]
+        newer = log("eeeeeeeeeeeeeeee", "VCC")
+        older = log("1111111111111111", "GND")
+        for lines in [older + newer, newer + older]:
+            self.assertEqual(self.verdict(self.invoke(lines), 1)["pins"][0]["actual"], ["VCC"])
+
+    def test_unresolved_history_or_invalid_document_deletion_cannot_pass(self):
+        for extra in [record("DELETE_DOC", {}, "DELETE_DOC"), record("META", None, "META", 2),
+                      pad("GND", 3).replace('"ticket": 3', '"ticket": 3, "pend": true'),
+                      pad("GND", 3).replace('"ticket": 3', '"ticket": 3, "revoke": true'),
+                      pad("GND", 3).replace('"padNet":', '"padNet":"wrong","padNet":')]:
+            with self.subTest(record=extra):
+                self.assert_input_error(self.invoke(board() + [extra]))
+
+    def test_compact_json_id_tombstone_does_not_resurrect_old_pad(self):
+        key = json.dumps(["PAD_NET", "component-1", "1", 0], separators=(",", ":"))
+        removed = record("PAD_NET", None, key, 2)
+        self.assertEqual(self.verdict(self.invoke(board() + [removed]), 1)["pins"][0]["actual"], [])
+
+    def test_cross_document_pad_does_not_create_a_match(self):
+        lines = board(net="VCC") + board("pcb-b", "Other")
+        self.assertEqual(self.verdict(self.invoke(lines, "--pcb", "Main"), 1)["pins"][0]["actual"], ["VCC"])
+
+    def test_native_display_config_with_null_key_is_not_a_pad(self):
+        lines = board() + [record("PRIMITIVE", {"display": True}, json.dumps(["PRIMITIVE", None]))]
+        lines.append(record("RULE_SELECTOR", {}, json.dumps(["RULE_SELECTOR", ["NET", ""]])))
+        self.verdict(self.invoke(lines), 0)
+
     def test_invalid_record_and_duplicate_contract_pin_are_input_errors(self):
         self.assert_input_error(self.invoke(["broken record"]))
         self.assert_input_error(self.invoke(board(), contract='{"J1":{"1":"VCC","1":"GND"}}'))
+
+    def test_truncated_record_and_nonsettled_header_are_not_fresh_evidence(self):
+        # Both a V3 EPRU and a V4 file saved by the desktop omit the last separator.
+        self.verdict(self.invoke(board()[:-1] + [pad("GND")[:-1]]), 0)
+        self.assert_input_error(self.invoke(board()[:-1] + [pad("GND")[:-1], pad("GND", 2)]))
+        self.assert_input_error(self.invoke(board()[:-1] + [pad("GND")[:-2]]))
+        head, *rest = board()
+        self.assert_input_error(self.invoke([head.replace('"ticket": 1', '"ticket": 1,"pend":true'), *rest]))
+
+    def test_malformed_assignment_and_key_cannot_disappear(self):
+        self.assert_input_error(self.invoke(board() + [record("PAD_NET", {"padNet": "wrong"},
+                                                             '["PAD_NET","component-1",{},"p"]')]))
+        self.assert_input_error(self.invoke(board() + [record("NET", {}, '["NET",{"x":1,"x":2}]')]))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Compare a pin contract with pad-net assignments in an EasyEDA Pro EPRU snapshot."""
+"""Read settled EasyEDA Pro PCB logs and compare selected pad-net assignments."""
 
 import argparse
 import json
@@ -9,11 +9,11 @@ from zipfile import BadZipFile, ZipFile
 
 
 MAX_SOURCE = 128 * 1024 * 1024
-TYPES = {"META", "DELETE_DOC", "COMPONENT", "ATTR", "PAD_NET"}
+MAX_RECORDS = 400_000
 
 
 def read_source(path):
-    if path.suffix.lower() == ".zip":
+    if path.suffix.lower() in {".zip", ".epro2"}:
         with ZipFile(path) as archive:
             entries = [i for i in archive.infolist() if not i.is_dir() and i.filename.lower().endswith(".epru")]
             if len(entries) != 1:
@@ -21,30 +21,64 @@ def read_source(path):
             if entries[0].file_size > MAX_SOURCE:
                 raise ValueError("EPRU exceeds the 128 MiB input limit")
             return archive.read(entries[0]).decode("utf-8-sig")
-    if path.suffix.lower() != ".epru":
-        raise ValueError("expected an .epru file or a ZIP containing one")
+    if path.suffix.lower() not in {".epru", ".epcb2"}:
+        raise ValueError("expected .epcb2, .epru or a ZIP/.epro2 with one EPRU; not a live project database")
     if path.stat().st_size > MAX_SOURCE:
         raise ValueError("EPRU exceeds the 128 MiB input limit")
     return path.read_text(encoding="utf-8-sig")
 
 
-def select_board(text, selector):
+def strict_object(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate JSON key")
+        obj[key] = value
+    return obj
+
+
+def invalid_number(number):
+    raise ValueError(f"invalid JSON number {number}")
+
+
+def normalized_id(head, kind, index):
+    value = head.get("id", kind if kind in {"META", "DELETE_DOC"} else None)
+    if isinstance(value, str) and value.startswith("["):
+        value = json.loads(value, parse_constant=invalid_number, object_pairs_hook=strict_object)
+    # Native keys can contain null (PRIMITIVE) and nested tuples (RULE_SELECTOR).
+    if isinstance(value, list) and value and isinstance(value[0], str):
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"unsupported PCB atom ID at line {index}")
+    return value
+
+
+def documents(text, doc_type):
+    """Resolve revisions within each document; embedded footprints are separate namespaces."""
     boards = {}
     current = None
-    decoder = json.JSONDecoder()
-    for index, raw in enumerate(text.splitlines(), 1):
+    decoder = json.JSONDecoder(object_pairs_hook=strict_object, parse_constant=invalid_number)
+    client = ""
+    lines = text.rstrip().split("\n")
+    for index, raw in enumerate(lines, 1):
         line = raw.strip()
         if not line:
             continue
+        if index > MAX_RECORDS:
+            raise ValueError("too many source records")
         head, end = decoder.raw_decode(line)
         tail = line[end:].lstrip()
-        if not isinstance(head, dict) or not tail.startswith("||"):
+        # A native save can omit the last separator. Still require complete JSON.
+        if (not isinstance(head, dict) or not tail.startswith("||") or len(tail) < 3
+                or not tail.endswith("|") and index != len(lines)):
             raise ValueError(f"invalid EPRU record at line {index}")
         kind = head.get("type")
-        if kind != "DOCHEAD" and (current is None or kind not in TYPES):
+        if not isinstance(kind, str) or not kind:
+            raise ValueError(f"missing record type at line {index}")
+        if kind != "DOCHEAD" and current is None:
             continue
         raw_body = tail[2:].removesuffix("|").strip()
-        body = json.loads(raw_body) if raw_body else None
+        body = decoder.decode(raw_body) if raw_body else None
         if body == "":
             body = None
         if body is not None and not isinstance(body, dict):
@@ -53,44 +87,54 @@ def select_board(text, selector):
             if not body or not body.get("docType"):
                 raise ValueError(f"incomplete document header at line {index}")
             current = None
-            if body["docType"] == "PCB":
+            if body["docType"] == doc_type:
+                if any(head.get(k) for k in ("pend", "revoke", "pending", "revoked")):
+                    raise ValueError("unsettled document header; export a settled snapshot")
                 uuid = body.get("uuid")
                 if not isinstance(uuid, str) or not uuid:
                     raise ValueError("PCB header is missing its UUID")
                 current = boards.setdefault(uuid, {})
+                client = body.get("client", "")
+                if not isinstance(client, str):
+                    raise ValueError("invalid PCB client")
             continue
-        obj_id = head.get("id", kind)
-        if not isinstance(obj_id, str) or (obj_id == kind and kind not in {"META", "DELETE_DOC"}):
-            raise ValueError(f"invalid object ID at line {index}")
-        key = kind, obj_id
+        if any(head.get(k) for k in ("pend", "revoke", "pending", "revoked")) or kind in {"PEND", "REVOKE"}:
+            raise ValueError("unsettled PCB revisions; export a settled snapshot")
+        if kind == "DELETE_DOC" and (not body or type(body.get("isDelete")) is not bool):
+            raise ValueError(f"invalid document deletion at line {index}")
+        if kind == "META" and body is None:
+            raise ValueError(f"empty document metadata at line {index}")
+        key = normalized_id(head, kind, index)
         ticket = head.get("ticket")
-        if type(ticket) is not int:
+        if type(ticket) is not int or ticket < 0:
             raise ValueError(f"invalid revision ticket at line {index}")
+        # A record can change type. Do not let the old type survive in a second bucket.
         old = current.get(key)
-        if old is not None and old[0] == ticket and old[1] != body:
-            raise ValueError("ambiguous same-ticket PCB revisions; export a single-client snapshot")
-        if old is None or ticket > old[0]:
-            current[key] = ticket, body
-    matches = []
+        if old and ticket == old[0] and (kind, body) != old[2:]:
+            if not old[1] or not client or client == old[1]:
+                raise ValueError("ambiguous same-ticket PCB revisions; export a settled snapshot")
+        if old is None or (ticket, client) > old[:2]:
+            current[key] = ticket, client, kind, body
+    result = {}
     for uuid, revisions in boards.items():
-        live = {k: body for k, (_, body) in revisions.items() if body is not None}
+        live = {(kind, key): body for key, (_, _, kind, body) in revisions.items() if body is not None}
         if any(k == "DELETE_DOC" and b.get("isDelete") for (k, _), b in live.items()):
             continue
+        result[uuid] = live
+    return result
+
+
+def select_board(text, selector):
+    if selector is not None and not selector.strip():
+        raise ValueError("empty board selector")
+    matches = []
+    for uuid, live in documents(text, "PCB").items():
         titles = {b.get("title") for (k, _), b in live.items() if k == "META"}
         if selector is None or selector == uuid or selector in titles:
             matches.append((uuid, live))
     if len(matches) != 1:
         raise ValueError(f"expected exactly one matching PCB; found {len(matches)} (select by UUID with --pcb)")
     return matches[0]
-
-
-def unique_keys(pairs):
-    obj = {}
-    for key, value in pairs:
-        if key in obj:
-            raise ValueError("duplicate key in pin contract")
-        obj[key] = value
-    return obj
 
 
 def compare(live, expected):
@@ -112,7 +156,8 @@ def compare(live, expected):
                 raise ValueError("unsupported PCB pad-net ID")
             _, cid, pad, _ = fields
             net = body.get("padNet")
-            if not isinstance(cid, str) or type(pad) not in (str, int) or net is not None and not isinstance(net, str):
+            if (not isinstance(cid, str) or type(pad) not in (str, int) or type(fields[3]) not in (str, int)
+                    or net is not None and not isinstance(net, str)):
                 raise ValueError("unsupported PCB pad-net assignment")
             pads[cid, str(pad)].add(net or "")
     results = []
@@ -148,10 +193,10 @@ def main():
     parser.add_argument("--pcb", help="exact PCB UUID or unique title")
     args = parser.parse_args()
     try:
-        expected = json.loads(args.contract.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+        expected = json.loads(args.contract.read_text(encoding="utf-8-sig"), object_pairs_hook=strict_object)
         uuid, live = select_board(read_source(args.source), args.pcb)
         results = compare(live, expected)
-    except (OSError, ValueError, BadZipFile, RuntimeError, RecursionError) as exc:
+    except (OSError, ValueError, BadZipFile, RuntimeError, TypeError, AttributeError, OverflowError) as exc:
         print(f"Input error: {exc}", file=sys.stderr)
         return 2
     passed = all(row["result"] == "match" for row in results)

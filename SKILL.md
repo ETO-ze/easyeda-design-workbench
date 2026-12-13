@@ -1,15 +1,21 @@
 ---
 name: easyeda-design-workbench
-description: 用于嘉立创 EDA 专业版（EasyEDA Pro）原理图、PCB 初排与布线、API Gateway 操作、引脚或投板检查，以及板壳装配中元件 3D 模型缺失、USB 开口错位、外壳层或导出 STL 尺寸异常等任务。
+description: 用于嘉立创 EDA 专业版（EasyEDA Pro/JLCEDA）原理图、PCB 设计和布线、V3 API Gateway、V4 CLI/MCP 连接与多窗口定位、ERC/DRC、Gerber/钻孔和投板复核，以及 3D 模型、USB 开口、外壳层或 STL 装配问题。
 ---
 
 # 嘉立创电路设计工作台
 
-先判断用户想要的交付物：原理图草案、现板修改、指定网络核对、布线或可下单文件。选择与任务有关的入口。以下 PowerShell 命令的工作目录可以是用户的工程目录。
+先分清“检查 / 修改 / 发布”权限。仅审查时，不代用户保存、关窗口、切模式、升级原件或重放写入。所有相对命令从**本技能目录**执行，外部文件用绝对路径。用户要求改板也不代表授权下单。
+
+## 先选入口
+
+- V3（如 3.2.91）：用现有 Gateway；不要用 V4 CLI 在旧客户端试探，或直接打开唯一的旧工程。多窗口先 `python scripts/workbench.py context` 列 ID，再 `python scripts/workbench.py context --window ID`。未确认目标、父工程、文档类型或备份时保持只读。
+- V4 原生 CLI/MCP、安装或隔离实测：先读[原生控制与排障](references/native-v4.md)，按需读取已安装的同级 `easyeda-cli`。运行 `python scripts/workbench.py native --mcp --require-connected`。注册 ≠ 加载 ≠ 桥就绪 ≠ 命中工程。固定会话和绝对路径后才用 `--inspect`，文档 UUID 与类型正确再加 `--drc pcb --document UUID`。旧版不要套用。禁止在同一工程同时开两条写通道。
+- 新设计、改板、评审或准备投板：读[PCB 设计和逐项验收](references/pcb-review.md)。从独立需求建立引脚、机械与制程约束；看供电及回流，再查布线和输出。不要把 DRC=0、旧 ERC 只有 true、6 mil 或任一检查得分解释成可以下单。
 
 准备连接桌面或评估在线能力时，从本技能目录执行 `python scripts/workbench.py doctor`（Windows 也可用 `py`）。它只读本机工具清单和回环网关，不启动编辑器，也不选择或保存文档。若只复查已导出的焊盘、结构尺寸或壳体 STL，直接用对应离线命令，无需运行 `doctor` 或开启 Gateway。以下示例按默认工具目录书写；设置了 `CODEX_HOME` 时请使用该根目录。安装可选的固定依赖见 [README](README.md)。不要根据依赖在盘推断编辑器动作已通过。
 
-## 已有工程，走编辑器
+## 已有 V3 工程，走 Gateway
 
 从技能目录执行 `python scripts/workbench.py context` 可读取当前文档身份（只调用两个固定查询）。多个连接窗口时需显式指定 `--window ID`；若桥不在默认端口，加 `--port 49621` 等实际端口。读不到文档或回包不一致时停止，不向工程写入。
 
@@ -48,7 +54,11 @@ node "$engine/scripts/make-board.js" --design $spec --dir $dest
 
 阅读 `$engine/SKILL.md` 获取设计输入格式。用带脚号的器件表定义电路，用数据手册或已核实的库封装确定方向。读取生成的 `project-report.md`、`build.json` 和 `.tmp/netlist-audit.json`，逐网比对期望引脚与实际连通组。报告 PCB 封装数、待布铜网络数以及评分覆盖到的阶段。该引擎的 placed-only 检查跳过未布线和缺覆铜项；上板前还需实际走线和客户端验证。
 
-## 核对旧版 PCB 备份的指定引脚
+## 指定引脚和布线复查
+
+- 需要重跑工具链时用 `python scripts/workbench.py indicator 新目录`；默认仅离线。在明确授权后加 `--exercise-client`，它只在 4.1.128 的空闲离线客户端，对刚生成的演示板做一次同步、保存、重开、导出和制造检查。不要将此兼容逻辑应用到用户工程。
+- 复核现板：`python scripts/workbench.py review board.epro2 --pcb UUID --rules rules.json --contract pins.json`。也接受完整 V4 `.epcb2`。未覆盖的图元要补证；示例规则不是工厂承诺。 需要准备制造输入可在该命令追加 `--prepare-fab 新目录`，逐一核对未认领焊盘、孔、坐标和层文件，不得自动确认模板。
+- 制造包：`python scripts/workbench.py fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir 新目录`。查看明细、输入哈希和孔镀层。自动结果始终保留 HOLD，另查实物、丝印阻焊、BOM/CPL 和功能。
 
 提供单个 `.epru` 或其 ZIP、板名/UUID，以及 UTF-8 JSON 对照表，例如 `{"J1":{"1":"GND","2":"+3V3"}}`。真实 OLED 样例见 `assets/oled-pins.json`。在含多个 PCB 的备份中优先使用 UUID。
 

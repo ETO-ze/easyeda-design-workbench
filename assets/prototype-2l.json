@@ -1,0 +1,16 @@
+{
+  "name": "Workbench prototype screen / two-layer 1 oz FR4 / low-voltage only",
+  "unit": "mil",
+  "min_width": 8,
+  "net_widths": {"+3V3": 16, "GND": 16},
+  "min_gap": 8,
+  "min_edge": 12,
+  "min_via_drill": 12,
+  "min_via_ring": 5,
+  "min_pth_drill": 12,
+  "min_pth_ring": 8,
+  "min_npth_drill": 24,
+  "min_npth_gap": 12,
+  "min_hole_gap": 18,
+  "bends": "45"
+}

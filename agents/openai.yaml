@@ -1,4 +1,4 @@
 interface:
   display_name: "嘉立创 EDA 设计工作台"
-  short_description: "设计嘉立创电路，核对接口与实际铜层，验证元件模型和装配后的外壳尺寸"
-  default_prompt: "用 $easyeda-design-workbench 检测当前环境，告诉我这块板能自动做到哪一步，并先核对接口和安装约束。"
+  short_description: "嘉立创 V3/V4 控制、PCB 几何与实铜审查、钻孔和外壳装配核验"
+  default_prompt: "用 $easyeda-design-workbench 判断应走 Gateway 还是 CLI/MCP，先只读确认目标，再核对引脚、布线、制造包和装配约束。"

@@ -36,6 +36,14 @@ COPPER_FILES = (
     "assets/examples/netlist-actual.json",
 )
 TOOLS = {
+    "routed": Tool("eprj3-v2.2.11", "easyeda/easyeda-eprj3-skill",
+                   "acb1ed3a8c25cd4365cff95198885e46902b054d",
+                   "160b0b46ab63546912417d863be601f6da526b8dd6cb92e8293c01f06de8d783",
+                   ("scripts/build.js", "scripts/netlist.js", "scripts/drc.js", "package.json", "LICENSE")),
+    "format": Tool("format-dd668f5", "easyeda/easyeda-format-skill",
+                   "dd668f5ba5148365c89df0b45d5afc5e60ce8404",
+                   "5ad5b8e3018f23b2c168d9c5b2724026058e77fca58472c1d3122cf3a0145f87",
+                   ("skill_zh-cn/validate-source.js", "LICENSE")),
     "eprj3": Tool("eprj3-v1.36.1", "easyeda/easyeda-eprj3-skill",
                   "9d65dee4ad2e5dc0ae1ee3bf3e16ae824f230e13",
                   "9c7d319f9615e025e0d7e47203700470d9999d5661833dbc51864c70d66de652",
@@ -86,6 +94,8 @@ def unpack(key, tool, data, dest):
             if len(parts) < 2:
                 raise ValueError("Unexpected archive layout")
             relative = "/".join(parts[1:])
+            if key == "format" and relative not in tool.required:
+                continue
             if key == "copper" and relative not in COPPER_FILES:
                 continue
             if key == "api-docs" and not (relative.endswith(".md") or relative == "LICENSE"):
@@ -146,7 +156,7 @@ def main(argv=None):
     codex_dir = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
     parser.add_argument("--tools-dir", type=Path, default=codex_dir / "easyeda-tools")
     parser.add_argument("--archive-dir", type=Path,
-                        help="Offline cache: eprj3-<commit>.zip, copper-<commit>.zip, api-<commit>.zip")
+                        help="Offline cache: <tool>-<commit>.zip (api-docs uses api-<commit>.zip)")
     parser.add_argument("--apply", action="store_true", help="Download and install the listed tools.")
     args = parser.parse_args(argv)
     keys = list(dict.fromkeys(args.tools))
