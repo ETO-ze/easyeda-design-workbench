@@ -1,7 +1,10 @@
 """Read settled EasyEDA Pro PCB logs and compare selected pad-net assignments."""
 
 import argparse
+import hashlib
+from io import BytesIO
 import json
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -12,20 +15,41 @@ MAX_SOURCE = 128 * 1024 * 1024
 MAX_RECORDS = 400_000
 
 
-def read_source(path):
-    if path.suffix.lower() in {".zip", ".epro2"}:
-        with ZipFile(path) as archive:
+def check_digest(actual, expected):
+    if expected is not None:
+        if not re.fullmatch("[0-9A-Fa-f]{64}", expected):
+            raise ValueError("expected SHA-256 must be exactly 64 hexadecimal digits")
+        if actual != expected.lower():
+            raise ValueError("input SHA-256 mismatch; recheck the approved revision")
+
+
+def source_snapshot(path, expected=None):
+    """Pin the complete on-disk file, then parse those same bytes, not a reopened path."""
+    ext = path.suffix.lower()
+    if ext not in {".zip", ".epro2", ".epru", ".epcb2"}:
+        raise ValueError("expected .epcb2, .epru or a ZIP/.epro2 with one EPRU; not a live project database")
+    if not path.is_file() or path.stat().st_size > MAX_SOURCE:
+        raise ValueError("need a regular PCB source file up to 128 MiB")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_SOURCE + 1)
+    if len(raw) > MAX_SOURCE:
+        raise ValueError("PCB source exceeds the 128 MiB input limit")
+    actual = hashlib.sha256(raw).hexdigest()
+    check_digest(actual, expected)
+    if ext in {".zip", ".epro2"}:
+        with ZipFile(BytesIO(raw)) as archive:
             entries = [i for i in archive.infolist() if not i.is_dir() and i.filename.lower().endswith(".epru")]
             if len(entries) != 1:
                 raise ValueError("ZIP must contain exactly one .epru member")
             if entries[0].file_size > MAX_SOURCE:
                 raise ValueError("EPRU exceeds the 128 MiB input limit")
-            return archive.read(entries[0]).decode("utf-8-sig")
-    if path.suffix.lower() not in {".epru", ".epcb2"}:
-        raise ValueError("expected .epcb2, .epru or a ZIP/.epro2 with one EPRU; not a live project database")
-    if path.stat().st_size > MAX_SOURCE:
-        raise ValueError("EPRU exceeds the 128 MiB input limit")
-    return path.read_text(encoding="utf-8-sig")
+            return archive.read(entries[0]).decode("utf-8-sig"), actual
+    # Preserve the original text digest's universal newline convention.
+    return raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n"), actual
+
+
+def read_source(path):
+    return source_snapshot(path)[0]
 
 
 def strict_object(pairs):
@@ -191,16 +215,21 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("contract", type=Path, help="UTF-8 JSON mapping designator to {pad: net}")
     parser.add_argument("--pcb", help="exact PCB UUID or unique title")
+    parser.add_argument("--expect-sha256", help="approved digest of the entire input file")
     args = parser.parse_args()
     try:
-        expected = json.loads(args.contract.read_text(encoding="utf-8-sig"), object_pairs_hook=strict_object)
-        uuid, live = select_board(read_source(args.source), args.pcb)
+        text, sha = source_snapshot(args.source, args.expect_sha256)
+        raw = args.contract.read_bytes()
+        expected = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=strict_object)
+        uuid, live = select_board(text, args.pcb)
         results = compare(live, expected)
     except (OSError, ValueError, BadZipFile, RuntimeError, TypeError, AttributeError, OverflowError) as exc:
         print(f"Input error: {exc}", file=sys.stderr)
         return 2
     passed = all(row["result"] == "match" for row in results)
-    print(json.dumps(dict(pcb=uuid, scope="requested PCB pad-net assignments", passed=passed, pins=results),
+    print(json.dumps(dict(pcb=uuid, scope="requested PCB pad-net assignments", passed=passed, pins=results,
+                          input_sha256=sha, input_pinned=args.expect_sha256 is not None,
+                          contract_sha256=hashlib.sha256(raw).hexdigest()),
                      ensure_ascii=True, indent=2))
     return 0 if passed else 1
 

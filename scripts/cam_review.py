@@ -10,6 +10,7 @@ import re
 import sys
 from zipfile import BadZipFile, ZipFile
 
+from check_pcb_pins import check_digest
 from fab_review import bound_archive, digest, preflight
 
 
@@ -241,13 +242,14 @@ def measure_side(engine, files, side, board, limits, findings):
     return measurements
 
 
-def screen(tools, archive, edge, silk_gap, stroke):
+def screen(tools, archive, edge, silk_gap, stroke, *, expected=None):
     engine = parser_engine(tools)
     from shapely.errors import ShapelyError
     limits = {"edge_mm": positive(edge), "silk_gap_mm": positive(silk_gap), "stroke_mm": positive(stroke)}
     try:
         bound_archive(archive)
         start = digest(archive)
+        check_digest(start, expected)
         files = read_layers(archive)
         board = profile(parse(engine, files["GKO"], "GKO"))
         findings = []
@@ -258,7 +260,7 @@ def screen(tools, archive, edge, silk_gap, stroke):
     except (BadZipFile, NotImplementedError, ArithmeticError, ShapelyError, IndexError) as exc:
         raise ValueError(f"incomplete Gerber geometry: {exc}") from exc
     return {
-        "passed": not findings, "release": "HOLD", "gerber_sha256": start,
+        "passed": not findings, "release": "HOLD", "gerber_sha256": start, "input_pinned": expected is not None,
         "scope": "Nominal routed GKO centerlines, copper, flashed mask openings and drawn silk. "
                  "Not net connectivity, drills, milling tolerance, text legibility or release.",
         "frame": "Gerber XY in mm; not mirrored, not normalized",

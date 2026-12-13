@@ -56,6 +56,27 @@ python scripts/workbench.py review backup.epro2 --pcb PCB1 --rules rules.json --
 python scripts/workbench.py fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir verified-v1
 ```
 
+<a id="revision"></a>
+### 防止同名工程、同 UUID 或制造包混版
+
+实测两个派生项目的 PCB 标题和 UUID 一致。把仅含公共电路的 22 脚表给另一块多了按钮的板，22 项**全部匹配**。局部正确不能证明选中了目标版本。桌面上固定工程路径、会话、文档；离线复查时，另外锁定交付文件。
+
+1. 首次审查确认生产页、接口、版本和发行来源，将源文件、引脚表、规则及其对应的导出包摘要写入**独立**的版本清单。已有已核实的清单时直接使用。不要先对未知来件算哈希再拿它验证自己。
+2. 复验时依清单传入 `--expect-sha256`，必须为完整的 64 位十六进制值，不区分大小写。`pins / review` 对**整个源文件**校验；`fab / cam` 使用另一个值，对**整个 Gerber ZIP** 校验。摘要不符或不合法以 2 退出，不输出通过结论，也不生成本次模板或制造报告目录。
+
+```powershell
+# 两个变量应从独立核实的交付清单取得，示例故意不提供可误用的默认摘要。
+$src = Read-Host '清单中的源文件 SHA-256'
+$zip = Read-Host '清单中的 Gerber ZIP SHA-256'
+py -3 scripts/workbench.py review board.epro2 --pcb PCB1 --rules rules.json --contract pins.json --expect-sha256 $src
+if ($LASTEXITCODE -ne 0) { throw '停止：源文件未通过' }
+py -3 scripts/workbench.py fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir new-review --expect-sha256 $zip
+if ($LASTEXITCODE -ne 0) { throw '停止：制造包未通过' }
+py -3 scripts/workbench.py cam fab.zip --edge-mm 0.20 --silk-gap-mm 0.15 --stroke-mm 0.15 --expect-sha256 $zip
+```
+
+3. 成功解析后，`input_pinned:true` 仅指与所给摘要匹配。未传参数时为 false。源文件比较 `input_sha256`，不是解析后文本的 `source_text_sha256`。后两项分别对照 `sha256.gerber` 和 `gerber_sha256`。重新打包或修改换行也可能使整文件摘要变化，需重新确认变更原因，不能自行换掉基准。摘要不能证明发布者身份、两个文件确实配套、电气正确或可投板。
+
 ### 源文件和引脚
 
 - 支持单个 `.epru`、只含一个 EPRU 的 ZIP/`.epro2` 或完整 V4 `.epcb2`，不是运行中的 `.eprj2` 数据库。一个备份可以有多个 PCB，显式选择唯一标题或 UUID。确认版本；多客户端修订按文档与对象 ID、ticket、client 处理，歧义、待定记录和残缺输入要重新导出。删除记录不计为实体焊盘。

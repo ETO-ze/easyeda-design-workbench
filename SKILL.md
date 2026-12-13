@@ -56,6 +56,8 @@ node "$engine/scripts/make-board.js" --design $spec --dir $dest
 
 ## 指定引脚和布线复查
 
+复验指定版本时，先读[防混版规则](references/pcb-review.md#revision)。不同工程可能沿用同一 PCB UUID。若已有可信清单，`pins / review` 用完整源文件、`fab / cam` 用各自对应的 Gerber ZIP 传 `--expect-sha256`。摘要不符就停止，不从待测件重算去替换基准。无清单时说明尚未锁定版本。
+
 - 需要重跑工具链时用 `python scripts/workbench.py indicator 新目录`；默认仅离线。在明确授权后加 `--exercise-client`，它只在 4.1.128 的空闲离线客户端，对刚生成的演示板做一次同步、保存、重开、导出和制造检查。不要将此兼容逻辑应用到用户工程。
 - 复核现板：`python scripts/workbench.py review board.epro2 --pcb UUID --rules rules.json --contract pins.json`。也接受完整 V4 `.epcb2`。未覆盖的图元要补证；示例规则不是工厂承诺。 需要准备制造输入可在该命令追加 `--prepare-fab 新目录`，逐一核对未认领焊盘、孔、坐标和层文件，不得自动确认模板。
 - 制造包：`python scripts/workbench.py fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir 新目录`。查看明细、输入哈希和孔镀层。自动结果始终保留 HOLD，另查实物、丝印阻焊、BOM/CPL 和功能。

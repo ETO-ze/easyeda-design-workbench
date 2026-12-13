@@ -1,5 +1,6 @@
 """Offline, standard-library regression tests for the check_pcb_pins.py CLI."""
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -82,6 +83,23 @@ class CheckPcbPinsTest(unittest.TestCase):
         self.assertEqual(report["pins"], [
             {"ref": "J1", "pad": "1", "expected": "GND", "actual": ["VCC"], "result": "wrong-net"},
         ])
+
+    def test_bind_file_bytes_even_when_the_target_pins_are_identical(self):
+        original = board()
+        raw = self.verdict(self.invoke(original), 0)
+        self.assertFalse(raw["input_pinned"])
+        digest = raw["input_sha256"]
+        self.assertEqual(len(digest), 64)
+        pinned = self.verdict(self.invoke(original, "--expect-sha256", digest.upper()), 0)
+        self.assertTrue(pinned["input_pinned"])
+        for bad in ("", digest[:12], "x" * 64, digest + " ", "0" * 64):
+            self.assert_input_error(self.invoke(original, "--expect-sha256", bad))
+        other = original + board("extra", "Panel")
+        result = self.invoke(other, "--pcb", "pcb-a", "--expect-sha256", digest)
+        self.assert_input_error(result)
+        self.assertIn("SHA-256 mismatch", result.stderr)
+        inner = hashlib.sha256("\n".join(original).encode()).hexdigest()
+        self.assert_input_error(self.invoke(original, "--expect-sha256", inner, archive=True))
 
     def test_wrong_missing_or_ambiguous_board_selection_is_an_input_error(self):
         lines = board() + board("pcb-b", "Main", "VCC")

@@ -73,6 +73,8 @@ python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --
 
 对于 `pins`、`mechanics`、`copper`、`review`、`cam` 和 `fab`，退出码 **0** = 所声明范围通过，**1** = 有差异或需人工复核，**2** = 输入不足或不支持。检查器报告 `UNSUPPORTED` 表示未覆盖；`review` 也会将它记成阻断项（1）。自动报告的 `HOLD` 不是下单批准。`doctor` 是能力清单，应查看 JSON 内的状态。安装孔样例是合成的；OLED 引脚表只是格式示例，套用前须核实器件的具体封装版本。
 
+**防止混版：** 派生工程可以有完全相同的 PCB UUID 和公共针脚。对已核实的交付版本，给 `pins / review` 传源文件的 `--expect-sha256`，给 `fab / cam` 传制造 ZIP 的 `--expect-sha256`。不要用来件自己作为可信基准。见[错版反例与复验命令](references/pcb-review.md#revision)。
+
 ## 已验证到哪一步
 
 | 实测对象 | 结果 |

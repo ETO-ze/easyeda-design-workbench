@@ -1,5 +1,6 @@
 """Execute against freshly installed engines. Never touches a desktop session."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -38,12 +39,20 @@ def trial(root, tools, case, code):
         z.writestr("o.gko", header + "D11*X0Y0D02*X10000Y0D01*X10000Y8000D01*X0Y8000D01*X0Y0D01*M02*")
         z.writestr("pin.drl", "M48\n" + plating + "METRIC,LZ,000.000\nT01C0.8\n%\nG05\nG90\nT01\n"
                    "X2.0Y3.0\nX8.0Y3.0\nM30\n")
-    result = subprocess.run([sys.executable, "-B", str(CLI), "--tools-dir", str(tools), "fab", "fab.zip",
-                             "--geometry", "geometry.json", "--pads", "pads.json", "--contract", "pins.json",
-                             "--out-dir", "review"], cwd=folder, text=True, capture_output=True, timeout=30)
+    cmd = [sys.executable, "-B", str(CLI), "--tools-dir", str(tools), "fab", "fab.zip",
+           "--geometry", "geometry.json", "--pads", "pads.json", "--contract", "pins.json",
+           "--out-dir", "review"]
+    if case == "ok":
+        bad = subprocess.run(cmd + ["--expect-sha256", "0"*64], cwd=folder,
+                             text=True, capture_output=True, timeout=30)
+        assert bad.returncode == 2 and "SHA-256 mismatch" in bad.stderr
+        assert not bad.stdout and not (folder / "review").exists()
+        cmd.extend(["--expect-sha256", hashlib.sha256((folder / "fab.zip").read_bytes()).hexdigest().upper()])
+    result = subprocess.run(cmd, cwd=folder, text=True, capture_output=True, timeout=30)
     if result.returncode != code:
         raise AssertionError((case, result.returncode, result.stdout, result.stderr))
     summary = json.loads(result.stdout)
+    assert summary["input_pinned"] is (case == "ok")
     assert summary["passed"] == (case == "ok") and summary["release"] == "HOLD"
     assert summary["geometry"] and summary["copper"] == (case != "cut")
     assert summary["plating_verified"] == (case != "unknown")

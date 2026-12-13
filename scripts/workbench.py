@@ -81,19 +81,28 @@ def run(argv=None):
     cam.add_argument("--edge-mm", type=float, required=True, help="minimum copper to routed GKO centerline")
     cam.add_argument("--silk-gap-mm", type=float, required=True, help="minimum ink to mask opening distance")
     cam.add_argument("--stroke-mm", type=float, required=True, help="minimum drawn ink stroke")
+    for command in (pins, review, fab, cam):
+        command.add_argument("--expect-sha256", action="append", help="approved SHA-256 of the entire source or Gerber ZIP")
     args = parser.parse_args(argv)
+    expected = getattr(args, "expect_sha256", None)
+    if expected:
+        if len(expected) != 1:
+            parser.error("supply exactly one --expect-sha256 for this input")
+        expected = expected[0]
     tools = args.tools_dir.resolve()
     py = [sys.executable, "-B"]
     if args.action in {"native", "indicator", "fab", "cam"}:
         try:
             if args.action == "cam":
                 from cam_review import screen
-                result = screen(tools, args.archive, args.edge_mm, args.silk_gap_mm, args.stroke_mm)
+                result = screen(tools, args.archive, args.edge_mm, args.silk_gap_mm, args.stroke_mm,
+                                expected=expected)
                 print(json.dumps(result, indent=2, allow_nan=False))
                 return 0 if result["passed"] else 1
             if args.action == "fab":
                 from fab_review import audit
-                result = audit(tools, args.archive, args.geometry, args.pads, args.out_dir, args.contract)
+                result = audit(tools, args.archive, args.geometry, args.pads, args.out_dir, args.contract,
+                               expected=expected)
                 print(json.dumps(result, indent=2))
                 return 0 if result["passed"] else 1
             if args.action == "native":
@@ -115,8 +124,12 @@ def run(argv=None):
             cmd += ["--contract", args.contract]
         if args.prepare_fab is not None:
             cmd += ["--prepare-fab", args.prepare_fab]
+        if expected is not None:
+            cmd += ["--expect-sha256", expected]
     elif args.action == "pins":
         cmd = py + [HERE / "check_pcb_pins.py", args.source, args.contract, "--pcb", args.pcb]
+        if expected is not None:
+            cmd += ["--expect-sha256", expected]
     elif args.action == "mechanics":
         cmd = py + [HERE / "check_mechanics.py", args.intent, args.measured]
     elif args.action == "shell-size":

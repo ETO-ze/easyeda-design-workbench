@@ -1,4 +1,5 @@
 """Synthetic source records; no editor or user data required."""
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -49,6 +50,38 @@ def fixture():
 
 @unittest.skipUnless(importlib.util.find_spec("shapely"), "optional dependency: shapely 2")
 class ReviewTests(unittest.TestCase):
+    def test_public_entry_points_reject_cloned_pcb_before_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            contract = root / "pins.json"
+            contract.write_text('{"J1":{"1":"S"}}', encoding="utf-8")
+            path = root / "same-id.epro2"
+            # Two valid revisions under a shared UUID and title. Compare the
+            # outer ZIP, even when the inner EPRU bytes are unchanged.
+            for attempt in range(2):
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr("copy.epru", "\n".join(fixture()))
+                    archive.comment = ("rev-%d" % attempt).encode()
+                if attempt == 0:
+                    trusted = hashlib.sha256(path.read_bytes()).hexdigest()
+            for verb, opts in (("review", ["--rules", RULES, "--contract", contract,
+                                            "--prepare-fab", root / "out"]), ("pins", [contract])):
+                cmd = [sys.executable, "-B", CLI, verb, path, *opts, "--pcb", "id", "--expect-sha256"]
+                r = subprocess.run([*cmd, trusted], cwd=temp, capture_output=True, text=True, timeout=25)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("SHA-256 mismatch", r.stderr)
+                self.assertFalse(r.stdout)
+                self.assertFalse((root / "out").exists())
+            current = hashlib.sha256(path.read_bytes()).hexdigest()
+            r = subprocess.run([sys.executable, "-B", CLI, "review", path, "--pcb", "id",
+                                "--rules", RULES, "--expect-sha256", current.upper()],
+                               cwd=temp, capture_output=True, text=True, timeout=25)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            doc = json.loads(r.stdout)
+            self.assertEqual(doc["input_sha256"], current)
+            self.assertTrue(doc["input_pinned"])
+            self.assertNotEqual(doc["source_text_sha256"], current)
+
     def inspect(self, rows, code=1, *, rules=None, ext=".epro2", contract=None):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / ("copy" + ext)

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from zipfile import BadZipFile, ZipFile
 
-from check_pcb_pins import invalid_number, strict_object
+from check_pcb_pins import check_digest, invalid_number, strict_object
 
 
 HASHES = {
@@ -114,13 +114,14 @@ def require_pair(spec, dimensions, hashes):
     if (not isinstance(source, dict) or not source.get("pcb")
             or source != dimensions.get("workbench_review", {}).get("source")
             or source.get("contract_sha256") != hashes.get("contract")
+            or ("input_sha256" in source and not re.fullmatch("[0-9a-f]{64}", source["input_sha256"]))
             or any(not re.fullmatch("[0-9a-f]{64}", source.get(k, "")) for k in
                    ("contract_sha256", "profile_sha256", "source_text_sha256"))):
         raise ValueError("mismatched templates: supply one source revision and its original --contract")
     return source
 
 
-def audit(tools, archive, geometry, pads, dest, contract=None):
+def audit(tools, archive, geometry, pads, dest, contract=None, *, expected=None):
     """Return the two independent verdicts and their bindings. Never grant release."""
     if dest.exists() or dest.is_symlink():
         raise ValueError("report directory already exists; choose a new directory")
@@ -130,6 +131,7 @@ def audit(tools, archive, geometry, pads, dest, contract=None):
     if contract is not None:
         inputs["contract"] = contract
     hashes = {k: digest(p) for k, p in inputs.items()}
+    check_digest(hashes["gerber"], expected)
     spec, dimensions = read(pads), read(geometry)
     source = require_pair(spec, dimensions, hashes)
     if any("net" not in pad for pad in spec["pads"]):
@@ -153,7 +155,7 @@ def audit(tools, archive, geometry, pads, dest, contract=None):
     roles = roles_match(spec["files"], {r["file"]: r["declaredPlating"] for r in drills["files"]},
                         geom["copperLayers"]["layers"])
     report = {
-        "template_source": source,
+        "template_source": source, "input_pinned": expected is not None,
         "passed": bool(geom["passed"] and copper["passed"] and plated and roles and not wrong),
         "release": "HOLD", "scope": "Export geometry, plating and two-layer copper. Not native DRC or product approval.",
         "sha256": hashes, "geometry": geom["passed"], "drill_roles": drills["fileRoles"]["status"],

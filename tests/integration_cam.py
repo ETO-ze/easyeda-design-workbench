@@ -68,15 +68,19 @@ def run(tools, folder, case, code, expected=None):
     with ZipFile(archive, "x") as z:
         for name, content in sample(case).items():
             z.writestr(name, content)
-    r = subprocess.run(
-        [sys.executable, "-B", str(CLI), "--tools-dir", str(tools), "cam", str(archive),
-         "--edge-mm", ".20", "--silk-gap-mm", ".15", "--stroke-mm", ".15"],
-        cwd=folder, capture_output=True, text=True, timeout=30,
-    )
+    cmd = [sys.executable, "-B", str(CLI), "--tools-dir", str(tools), "cam", str(archive),
+           "--edge-mm", ".20", "--silk-gap-mm", ".15", "--stroke-mm", ".15"]
+    if case == "ok":
+        bad = subprocess.run(cmd + ["--expect-sha256", "0"*64], cwd=folder,
+                             capture_output=True, text=True, timeout=30)
+        assert bad.returncode == 2 and "SHA-256 mismatch" in bad.stderr and not bad.stdout
+        cmd.extend(["--expect-sha256", hashlib.sha256(archive.read_bytes()).hexdigest()])
+    r = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, timeout=30)
     if r.returncode != code or "Traceback" in r.stderr:
         raise AssertionError((case, code, r.returncode, r.stdout[:500], r.stderr[:500]))
     if code != 2:
         summary = json.loads(r.stdout)
+        assert summary["input_pinned"] is (case == "ok")
         assert summary["passed"] is (code == 0) and summary["release"] == "HOLD"
         assert summary["gerber_sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
         if expected:

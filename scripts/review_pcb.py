@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from zipfile import BadZipFile
 
-from check_pcb_pins import compare, documents, read_source, select_board, strict_object
+from check_pcb_pins import compare, documents, select_board, source_snapshot, strict_object
 
 try:
     from shapely import LineString, Point, Polygon, box
@@ -48,7 +48,11 @@ def number(x, positive=False):
 
 
 def load_rules(path):
-    raw = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=strict_object)
+    return parse_rules(path.read_bytes())
+
+
+def parse_rules(data):
+    raw = json.loads(data.decode("utf-8-sig"), object_pairs_hook=strict_object)
     keys = {"unit", "name", "net_widths", "bends", *LIMITS}
     if (not isinstance(raw, dict) or set(raw) != keys or raw["unit"] not in ("mm", "mil")
             or raw["bends"] not in ("45", "any") or not isinstance(raw["net_widths"], dict)
@@ -456,15 +460,17 @@ def main():
     parser.add_argument("--rules", type=Path, required=True)
     parser.add_argument("--contract", type=Path)
     parser.add_argument("--prepare-fab", type=Path)
+    parser.add_argument("--expect-sha256", help="approved digest of the entire input file")
     args = parser.parse_args()
     if args.prepare_fab and not args.contract:
         parser.error("--prepare-fab needs a separately reviewed --contract")
     try:
-        text = read_source(args.source)
+        text, sha = source_snapshot(args.source, args.expect_sha256)
         uuid, live = select_board(text, args.pcb)
-        screen = Screen(load_rules(args.rules))
+        profile = args.rules.read_bytes()
+        screen = Screen(parse_rules(profile))
         screen.collect(live, documents(text, "FOOTPRINT"))
-        extra = {}
+        extra = dict(input_sha256=sha, input_pinned=args.expect_sha256 is not None)
         if args.contract:
             raw = args.contract.read_bytes()
             contract = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=strict_object)
@@ -475,7 +481,7 @@ def main():
                 screen.issue("PIN_CONTRACT", wrong[:20], count=len(wrong))
         report = screen.report(uuid, text)
         report.update(extra)
-        report["profile_sha256"] = hashlib.sha256(args.rules.read_bytes()).hexdigest()
+        report["profile_sha256"] = hashlib.sha256(profile).hexdigest()
         if args.prepare_fab and report["passed"]:
             report["unconfirmed_templates"] = screen.prepare(args.prepare_fab, contract, report)
         print(json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2))
