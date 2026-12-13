@@ -76,11 +76,21 @@ def run(argv=None):
     fab.add_argument("--pads", type=Path, required=True, help="independent physical pad map")
     fab.add_argument("--contract", type=Path, help="also check selected schematic pin intent")
     fab.add_argument("--out-dir", type=Path, required=True, help="new report directory")
+    cam = sub.add_parser("cam", help="screen EasyEDA Gerber copper/edges, cutouts and silk/mask")
+    cam.add_argument("archive", type=Path)
+    cam.add_argument("--edge-mm", type=float, required=True, help="minimum copper to routed GKO centerline")
+    cam.add_argument("--silk-gap-mm", type=float, required=True, help="minimum ink to mask opening distance")
+    cam.add_argument("--stroke-mm", type=float, required=True, help="minimum drawn ink stroke")
     args = parser.parse_args(argv)
     tools = args.tools_dir.resolve()
     py = [sys.executable, "-B"]
-    if args.action in {"native", "indicator", "fab"}:
+    if args.action in {"native", "indicator", "fab", "cam"}:
         try:
+            if args.action == "cam":
+                from cam_review import screen
+                result = screen(tools, args.archive, args.edge_mm, args.silk_gap_mm, args.stroke_mm)
+                print(json.dumps(result, indent=2, allow_nan=False))
+                return 0 if result["passed"] else 1
             if args.action == "fab":
                 from fab_review import audit
                 result = audit(tools, args.archive, args.geometry, args.pads, args.out_dir, args.contract)

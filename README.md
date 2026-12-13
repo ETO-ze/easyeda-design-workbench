@@ -8,6 +8,12 @@
 
 **[V4 原生 CLI / MCP 实测指南](references/native-v4.md)** · **[PCB 规则、设计和制造包验收](references/pcb-review.md)**。新增可重跑的指示灯演示：从 3 个器件的原理图和实际布线，到嘉立创 4.1.128 内核对、同步、重开、导出 Gerber，再独立核对铜和钻孔。不会用真实项目做写入测试。
 
+| 初版：导出后位号被焊盘开窗裁掉 | 修订：同一走线，只调整顶层丝印 |
+|---|---|
+| ![初版顶层，J1、R1 和 D1 都压到开窗](assets/indicator-before.png) | ![修订版顶层，三个可见且居中的位号](assets/indicator-after.png) |
+
+两次原生 DRC 都能在同步后通过，但实际丝印与阻焊开窗的矢量相交面积从 **0.794 mm²** 降到 **0**，最小间距变为 **0.233 mm**。图由真实演示板 Gerber 渲染，未叠加钻孔，不能用颜色判断孔型。[重跑检查、最近点与限制](references/pcb-review.md#cam) · [定位同步后丢失的样式](references/native-v4.md#ink)
+
 ## 从哪里开始
 
 有 Python 3.10+ 即可运行环境自检、焊盘网名和安装孔检查。Windows 中可把以下 `python` 换成 `py`。要在 Codex 中以 skill 使用，将本仓库克隆到自己的技能目录，默认是 `~/.codex/skills/easyeda-design-workbench`（PowerShell 示例）；也可以克隆到普通目录，直接使用命令行。
@@ -60,11 +66,12 @@ python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --
 | 核对引脚、板框、线宽、转角、孔和连通 | `review board.epro2 --pcb PCB1 --rules rules.json --contract pins.json` | 顶面器件、简单双层布线的名义几何；`pins` 和 `review` 也支持完整 `.epcb2`。 |
 | 准备制造验收表 | 在上述 `review` 命令加 `--prepare-fab prep` | 生成待复核的孔表与焊盘表，未声明脚位不猜网名。须人工核对坐标、NC 和制造层别后才能交给 `fab`。 |
 | 同时验收板框、钻孔和实铜 | `fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir fab-review` | 将预期、实铜和钻孔绑定到同一个 ZIP；层别和镀层必须有证据。见[格式与限制](references/pcb-review.md)。 |
+| 量铜至铣边、内槽、丝印至开窗 | `cam fab.zip --edge-mm 0.20 --silk-gap-mm 0.15 --stroke-mm 0.15` | 嘉立创双层默认命名，输出两面的最近点、超界与阻断原因。[参数是示例，须按订单调整](references/pcb-review.md#cam)。 |
 | 查安装孔偏移、孔径差 39.37 倍、USB 装反 | `mechanics intent.json measured.json` | 统一 mm/mil，给出每个孔的中心/孔径误差，并检查接口面别和插入方向。需从结构图和 PCB 分别取得输入；不代替 3D 干涉检查。 |
 | 查实际铜层上的断路、短路、孔型问题 | `copper fab.zip pads.json --out copper-report.json` | 独立预期焊盘与受支持双层 Gerber/PTH/NPTH 是否一致。多层或不支持的文件不能算通过。 |
 | 查两片壳合上后外廓是否正确 | `shell-size rear.stl front.stl --unit mm --expected-mm 160 92 33.2 --tolerance-mm 0.01` | 按导出时的坐标合并 STL 的轴向边界，逐轴比较；不会自动对齐布局，也不检查壁面和开口。数值只适用于本例。 |
 
-对于 `pins`、`mechanics`、`copper`、`review` 和 `fab`，退出码 **0** = 所声明范围通过，**1** = 有实际差异，**2** = 输入不足或不支持。检查器报告 `UNSUPPORTED` 表示未覆盖；`review` 也会将它记成阻断项（1）。自动报告的 `HOLD` 不是下单批准。`doctor` 是能力清单，应查看 JSON 内的状态。安装孔样例是合成的；OLED 引脚表只是格式示例，套用前须核实器件的具体封装版本。
+对于 `pins`、`mechanics`、`copper`、`review`、`cam` 和 `fab`，退出码 **0** = 所声明范围通过，**1** = 有差异或需人工复核，**2** = 输入不足或不支持。检查器报告 `UNSUPPORTED` 表示未覆盖；`review` 也会将它记成阻断项（1）。自动报告的 `HOLD` 不是下单批准。`doctor` 是能力清单，应查看 JSON 内的状态。安装孔样例是合成的；OLED 引脚表只是格式示例，套用前须核实器件的具体封装版本。
 
 ## 已验证到哪一步
 
@@ -79,10 +86,10 @@ python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --
 
 ```sh
 python -B -m unittest discover -s tests -v
-node --test tests/current-document.test.cjs
+node --test tests/current-document.test.cjs tests/indicator-session.test.cjs
 ```
 
-CI 在 Windows/Linux 运行离线测试，并在 Linux 用固定工具重新生成两种示例、运行上游铜层正反例及本仓库的制造包测试（正常、断线、镀孔不明、预期网名错误）。它不连接真实桌面或验证实物板。已安装铜层工具时可用 `python -B tests/integration_fab.py --tools-dir 你的工具目录` 重跑后四例。
+CI 在 Windows/Linux 运行离线测试，并在 Linux 用固定工具重新生成两种示例、运行上游铜层正反例及本仓库的制造包测试（正常、断线、镀孔不明、预期网名错误）。它不连接真实桌面或验证实物板。已安装铜层工具时可用 `python -B tests/integration_fab.py --tools-dir 你的工具目录` 重跑后四例。 矢量 CAM 另有 21 个合成用例，运行 `python -B tests/integration_cam.py --tools-dir 你的工具目录`；另用实际导出物做版本回归。
 
 ## 能做什么优化
 

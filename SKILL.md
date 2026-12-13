@@ -13,7 +13,7 @@ description: 用于嘉立创 EDA 专业版（EasyEDA Pro/JLCEDA）原理图、PC
 - V4 原生 CLI/MCP、安装或隔离实测：先读[原生控制与排障](references/native-v4.md)，按需读取已安装的同级 `easyeda-cli`。运行 `python scripts/workbench.py native --mcp --require-connected`。注册 ≠ 加载 ≠ 桥就绪 ≠ 命中工程。固定会话和绝对路径后才用 `--inspect`，文档 UUID 与类型正确再加 `--drc pcb --document UUID`。旧版不要套用。禁止在同一工程同时开两条写通道。
 - 新设计、改板、评审或准备投板：读[PCB 设计和逐项验收](references/pcb-review.md)。从独立需求建立引脚、机械与制程约束；看供电及回流，再查布线和输出。不要把 DRC=0、旧 ERC 只有 true、6 mil 或任一检查得分解释成可以下单。
 
-准备连接桌面或评估在线能力时，从本技能目录执行 `python scripts/workbench.py doctor`（Windows 也可用 `py`）。它只读本机工具清单和回环网关，不启动编辑器，也不选择或保存文档。若只复查已导出的焊盘、结构尺寸或壳体 STL，直接用对应离线命令，无需运行 `doctor` 或开启 Gateway。以下示例按默认工具目录书写；设置了 `CODEX_HOME` 时请使用该根目录。安装可选的固定依赖见 [README](README.md)。不要根据依赖在盘推断编辑器动作已通过。
+准备连接桌面或评估在线能力时，从本技能目录执行 `python scripts/workbench.py doctor`（Windows 也可用 `py`）。它只读本机工具清单和回环网关，不启动编辑器，也不选择或保存文档。若只复查已导出的焊盘、Gerber、结构尺寸或壳体 STL，直接用对应离线命令，无需运行 `doctor` 或开启 Gateway。以下示例按默认工具目录书写；设置了 `CODEX_HOME` 时请使用该根目录。安装可选的固定依赖见 [README](README.md)。不要根据依赖在盘推断编辑器动作已通过。
 
 ## 已有 V3 工程，走 Gateway
 
@@ -59,6 +59,7 @@ node "$engine/scripts/make-board.js" --design $spec --dir $dest
 - 需要重跑工具链时用 `python scripts/workbench.py indicator 新目录`；默认仅离线。在明确授权后加 `--exercise-client`，它只在 4.1.128 的空闲离线客户端，对刚生成的演示板做一次同步、保存、重开、导出和制造检查。不要将此兼容逻辑应用到用户工程。
 - 复核现板：`python scripts/workbench.py review board.epro2 --pcb UUID --rules rules.json --contract pins.json`。也接受完整 V4 `.epcb2`。未覆盖的图元要补证；示例规则不是工厂承诺。 需要准备制造输入可在该命令追加 `--prepare-fab 新目录`，逐一核对未认领焊盘、孔、坐标和层文件，不得自动确认模板。
 - 制造包：`python scripts/workbench.py fab fab.zip --geometry holes.json --pads pads.json --contract pins.json --out-dir 新目录`。查看明细、输入哈希和孔镀层。自动结果始终保留 HOLD，另查实物、丝印阻焊、BOM/CPL 和功能。
+- [边距、内槽和丝印](references/pcb-review.md#cam)：同一 ZIP 用 `python scripts/workbench.py cam fab.zip --edge-mm 0.20 --silk-gap-mm 0.15 --stroke-mm 0.15`（先按项目和制程确认三个阈值）。检查哈希与 `fab` 一致，定位每面最近点和阻断项。若只给了 ZIP，可以单独用 `cam` 查几何，不能宣称接线通过。改丝印后重开复测，比较新旧铜、钻孔与板框。
 
 提供单个 `.epru` 或其 ZIP、板名/UUID，以及 UTF-8 JSON 对照表，例如 `{"J1":{"1":"GND","2":"+3V3"}}`。真实 OLED 样例见 `assets/oled-pins.json`。在含多个 PCB 的备份中优先使用 UUID。
 

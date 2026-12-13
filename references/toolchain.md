@@ -11,7 +11,7 @@
 | [官方 easyeda-format-skill](https://github.com/easyeda/easyeda-format-skill/tree/dd668f5ba5148365c89df0b45d5afc5e60ce8404) | 专业版格式和结构校验 | 工具安装器仅取完整源校验器与许可证，和本机 `format validate` 交叉测试；不替代电路、引脚或制造检查。 |
 | [zsy-smu/easyeda-pcb-design](https://github.com/zsy-smu/easyeda-pcb-design/tree/bc3c73699624e7aa360ff135eb900d0284d3a8df) | 独立网表对比和双层 Gerber 实际铜连通检查 | **实测** 26 项单元测试、10 个铜层正反例、1 组逻辑引脚到实体焊盘映射。可选外部引擎，不替代编辑器 DRC。 |
 | [新版铜层项目](https://github.com/zsy-smu/easyeda-pcb-design/tree/a9db780471a5ff1dfde7f63fa26dc17e014b6c2e) | 铜岛、PTH/NPTH、实铜回归、输入证据 | 另跑 10 个铜案例，与已固定的工具隔离；不静默替换用户原有引擎。 |
-| [studio-edul/pcb-layout-skill](https://github.com/studio-edul/pcb-layout-skill/tree/62921624db3dffdb0afa097f6b270f68acde3c4d) | 功能分区、禁布、关键件距离、CAM 可视化和改版差异 | 独立实测其布局样例和制造文件清单、预览。像素预览不作为精密间距证据，不把经验值当工艺规范。 |
+| [studio-edul/pcb-layout-skill](https://github.com/studio-edul/pcb-layout-skill/tree/62921624db3dffdb0afa097f6b270f68acde3c4d) | 功能分区、禁布、关键件距离、CAM 可视化和改版差异 | 独立实测其布局样例和制造文件清单、预览、按层比较（修改前后仅顶层丝印有差异）。像素预览不作为精密间距证据，不把经验值当工艺规范。 |
 | [LuweiLiao/jlceda-skill](https://github.com/LuweiLiao/jlceda-skill/tree/7c3bf1b428ad28224d98bc971328ec8eb66d39a4) | 版图审查与限定修改范围 | 参考按修改对象分级验证；只作资料，不启用额外桥接或上传项目。 |
 | [hyndex/easyeda-mcp](https://github.com/hyndex/easyeda-mcp/tree/6ca20e753fbffc70138456d830044de46a85d269) | 基于几何和确定性网表的原理图规划 | 参考了用实际引脚位置和独立网络分组检查原理图的方法，未安装此扩展。 |
 | [SrijanCherupally/EasyEDA-MCP](https://github.com/SrijanCherupally/EasyEDA-MCP/tree/a8d7c658c00f6edc05598555fef14743b0fbe29a) | 社区 MCP 的交互式 PCB 操作 | 其仓库描述了走线、铺铜与制造输出。与官方 Gateway 部分重叠，列为替代适配器；本次没有验证这些操作。 |

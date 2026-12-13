@@ -6,7 +6,7 @@
 
 | 任务 | 入口 | 成功的证据 |
 |---|---|---|
-| 只评审文件 | `pins / review / mechanics / fab / shell-size` | 无需登录，不打开桌面工程 |
+| 只评审文件 | `pins / review / mechanics / fab / cam / shell-size` | 无需登录，不打开桌面工程 |
 | V3.2.91、当前窗口有 Run API Gateway | `doctor` → `context` → `context --window ID` | 回环服务身份为 `easyeda-bridge`，窗口 ID 与回包一致，工程、文档、父工程、标签页能对应目标 |
 | V4 支持原生 CLI，想连 Codex | `native --mcp --require-connected` | CLI 和 MCP 都报告同一桥、相同版本且已连接；不是文档检查 |
 | V4.1.128 已打开的本地工程 | `native --session ID --project 绝对路径 --inspect` | 工程路径与存活会话一致，返回当前工程与文档 UUID、标签页及类型；不切焦点 |
@@ -96,12 +96,12 @@ py -3 scripts/workbench.py indicator desktop-trial --exercise-client --exe $clie
 
 运行两次需选两个新目录。不会导入现有项目；仅测试板的专用流程：
 
-1. 用固定的 2.2.11 先查几何与计划，再生成文件。验证输入摘要，限定生成器模板。只对刚生成的示例补齐图页画布、PCB 文件夹、偏好及显示元数据，移除无资源的默认图框标志。若模板变化就停。不改用户的已有源文件。
+1. 用固定的 2.2.11 先查几何与计划，再生成文件。验证输入摘要，限定生成器模板。只对刚生成的示例补齐图页画布、PCB 文件夹、偏好及显示元数据，移除无资源的默认图框标志。同步调整两份嵌入封装的 7 条丝印，以及 PCB 的 3 个可见位号；不修改任何共享库。若模板变化就停。不改用户的已有源文件。
 2. 运行独立格式校验、生成器的 ERC、布局、布线及网络检查；桌面分支另跑原生格式校验。核对 [6 个独立预期脚网](../assets/indicator-pins.json)。保留 `D006`（没有覆铜）作为演示限制；不把高评分写成产品通过。
 3. 复制完整工程到 `before-import` 后核对摘要。只对本轮创建的无界面会话核对工程、板、原理图页、PCB、焊盘、线宽、过孔、板框。已观察到即使脚网正确，合成工程初次打开仍有器件身份与通道未同步的 `Netlist Error`。只有符合该已知前置状态才执行**一次**同步；其他差异应先查清，不套用这个修复。
-4. 同步前后要求几何相等，元件名/器件/封装/通道/引脚一致，两侧严格检查通过，才保存并重开。只关闭自己创建且仍能确认身份的无界面会话。校验 `result.json`，查看 `indicator-gerber.zip` 和 `fab/` 的三个报告；同一份输出可按[制造检查说明](pcb-review.md)重跑。
+4. 同步前后要求板框、焊盘、走线、过孔与摆件相等，元件名/器件/封装/通道/引脚一致，按需恢复示例位号样式、两侧严格检查通过，才保存并重开。只关闭自己创建且仍能确认身份的无界面会话。校验 `result.json`，查看 `indicator-gerber.zip` 和 `fab/` 的四个报告（另查 `cam.json`）；同一份输出可按[制造检查说明](pcb-review.md)重跑。
 
-合格的结果包括：`desktop.reopened_pcb` 与 `desktop.reopened_schematic` 都是 `{"gate":true,"details":[]}`；`fab` 判定 6 个焊盘、3 个物理镀孔且额外的 1 条过孔记录有重复子集证明。2.2.11 的旧式统计对已保存的变更日志可能同时计入已删除焊盘；应按文档、对象 ID、版本及删除记录还原实际对象，再比对原生回读，不能靠除以二修正。
+合格的结果包括：`desktop.reopened_pcb` 与 `desktop.reopened_schematic` 都是 `{"gate":true,"details":[]}`；`fab` 判定 6 个焊盘、3 个物理镀孔且额外的 1 条过孔记录有重复子集证明。2.2.11 的旧式统计对已保存的变更日志可能同时计入已删除焊盘；应按文档、对象 ID、版本及删除记录还原实际对象，再比对原生回读，不能靠除以二修正。 还要求 `cam.passed=true`、顶层确有丝印且 `cam.gerber_sha256` 与 `fab.sha256.gerber` 相同。
 
 ## V3 两个窗口时，怎样避免查错工程
 
@@ -120,3 +120,15 @@ py -3 scripts/workbench.py indicator desktop-trial --exercise-client --exe $clie
 如果网关实际是 49621，上述各步都带 `--port 49621`。`no_window`、`read_failed`、父工程未证实、装配参考页或项目不符时停止。不要把 V4 的会话 ID 传给 Gateway，或为了消除歧义关闭别人的窗口。
 
 V3 的 `context` **只查身份**。在客户端选中生产 PCB 或原理图页重新核对该页 UUID；使用该版本的设计规则检查与底部 DRC 列表，展开每一组保留级别、对象、规则和豁免，另查未布连接。只有 ERC 布尔值时保留原值，补原生明细及编译网表；不能将 V4 的返回契约套在 V3。需要编程操作时按已安装的 [Gateway Skill](https://github.com/easyeda/easyeda-api-skill) 和本机版本确认方法，不能将“读取当前页”扩大为“修改当前页”。
+
+
+<a id="ink"></a>
+## 实测：为什么重新导出后位号又偏了？
+
+[首版与修订图](../README.md)来自 4.1.128 的实际演示导出。一个能通过 ERC、DRC 和电气连通性检查的例子，仍可在制造时丢掉可读的丝印。
+
+1. **看导出。** 初版把三个可见位号的锚点放在元件中心，电阻轮廓和 LED 的 K 端线也贴着开窗。按 GTO、GTS 计算，顶层印墨与开窗重叠约 0.794 mm²。即使厂商会裁剪，裁完的标记也不一定可读。
+2. **不改电气。** 在刚生成的两份源文件里同步调整相同的嵌入封装，保留 LED 局部 −X 的阴极线（器件旋转 180°，板上是右侧），3 个位号移出焊接区。编辑只接受确定的模板与未锁定的非电气丝印，不改库、阻焊、焊盘或器件位置。图元校验和整份源码校验都要做；官方类型与真实序列化存在差别，例如封装未分组 `POLY.groupId` 写盘为数字 0，`ATTR.bold/italic` 也可写为 0，未指定的 `specialColor` 可写为 null。不能只为通过类型检查就改成字符串 `"0"`；核实 [格式文档](https://github.com/easyeda/easyeda-format-skill/tree/dd668f5ba5148365c89df0b45d5afc5e60ce8404)，验证语义投影可逆，再对原始写盘文件执行严格整份校验和原生重开。
+3. **注意同步的副作用。** 在此版本和样例上，`importChanges` 后位号 XY 保留，但先前设定的居中、字号和笔宽恢复为左下锚点、45/6 mil。中间版本从 Gerber 量得位号字形外高 0.803 mm，中心右偏约 0.46–0.52 mm。不能只检查文件中请求过的字号。
+4. **只修这个样例。** 对照本机 `doc api` 查询 `PCB_PrimitiveAttribute.getAll / modify` 和选项。核对父元件 ID、位号、层、可见性、位置和锁。仅对已知默认样式用 `fontSize:72, lineWidth:7, alignMode:6`（本版 `CENTER_BOTTOM`）。每次改一个并重新查询，任何偏差、焦点变化或未知样式都中止。重开后再次读回。并列检查 `result.json` 中的 `desktop.reopened_designators_mil`（位号、X、Y、字号、线宽、对齐枚举，最后一项不是长度）和 [CAM 结果](pcb-review.md#cam)。
+5. **再次测量。** 修订版三组字形的笔画包络高约 1.262 mm；最小丝印至开窗距离 0.233 mm，无交叠。用 [pcb-layout-design 的 Gerber 工具](https://github.com/studio-edul/pcb-layout-skill/tree/62921624db3dffdb0afa097f6b270f68acde3c4d) 渲染及独立比较，仅顶面丝印有差异，未叠加钻孔的渲染图不作为孔表。上述字高是对该例文本笔画分组的独立复测，不是通用文字识别，也不证明其他字体的可读性。

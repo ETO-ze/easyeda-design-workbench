@@ -31,9 +31,40 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def fixture_silk(doc, title, kind, body):
+    """Move known generated ink only, never copper or a user library."""
+    if not body or body.get("layerId") != 3:
+        return None
+    if doc == "PCB" and kind == "ATTR" and body.get("key") == "Designator":
+        ref = body["value"]
+        starts = {"J1": (100, 230), "R1": (280, 280), "D1": (460, 280)}
+        check(ref in starts and (body["x"], body["y"]) == starts[ref]
+              and body["parentId"] and body["valueVisible"] is True and body["locked"] is False
+              and not body["mirror"] and body["angle"] == 90, "unexpected reference style")
+        body.update(y=60, origin="CENTER_BOTTOM", angle=0, fontSize=72, strokeWidth=7)
+        return ref
+    if doc != "FOOTPRINT" or kind != "POLY":
+        return None
+    check(body["polyType"] == "NORMAL" and body["width"] == 6 and body["locked"] is False
+          and body["netName"] == "", "unrecognized footprint ink")
+    path = body["path"]
+    if title == "LED0603":
+        # Pad 2/K is on the local negative X side (positive X after 180 degree placement).
+        check(path == [-19.69, -19.69, "L", -19.69, 19.69], "different polarity mark")
+        body["path"] = [-62, -24, "L", -62, 24]
+    else:
+        check(title == "R0603" and len(path) == 5 and path[2] == "L"
+              and all(abs(path[i]) in (16.78, 54.531) for i in (0, 3))
+              and all(abs(path[i]) == 26.008 for i in (1, 4)), "different resistor outline")
+        body["path"] = [v if v == "L" else {16.78: 17, 54.531: 62, 26.008: 34}[abs(v)]
+                        * (1 if v > 0 else -1) for v in path]
+    return title
+
+
 def adapt_fixture(path, sheet):
     """Only on our just-created 2.2.11 fixture. Preserve all unrelated lines verbatim."""
-    current = None
+    current = title = None
+    ink = []
     changes = []
     output = []
     decode = json.JSONDecoder().raw_decode
@@ -44,6 +75,7 @@ def adapt_fixture(path, sheet):
         body = json.loads(line[end+2:-1] or "null")
         if kind == "DOCHEAD":
             current = body["docType"]
+            title = None
             output.append(line)
             if current == "SCH_PAGE" and sheet:
                 output.append('{"type":"CANVAS","ticket":1,"id":"CANVAS"}||'
@@ -53,6 +85,12 @@ def adapt_fixture(path, sheet):
         if current == "SYMBOL" and sheet and kind == "OBJ" and head["id"] == "e727" and body.get("content") == MISSING_FRAME_IMAGE:
             changes.append("omit-absent-frame-logo")
             continue
+        if current == "FOOTPRINT" and kind == "META":
+            title = body["title"]
+        moved = fixture_silk(current, title, kind, body) if kind in {"POLY", "ATTR"} else None
+        if moved:
+            ink.append(moved)
+            line = line[:end+2] + json.dumps(body, ensure_ascii=False, separators=(",", ":")) + "|"
         if current == "PCB" and not sheet and kind in {"META", "PREFERENCE", "PRIMITIVE"}:
             key, val = {"META": ("folder", ""), "PREFERENCE": ("preferenceConfig", "user"),
                         "PRIMITIVE": ("display", True)}[kind]
@@ -64,6 +102,9 @@ def adapt_fixture(path, sheet):
     expected = (["omit-absent-frame-logo", "sheet-canvas"] if sheet
                 else ["folder", "preferenceConfig"] + ["display"] * 4)
     check(changes == expected, "different generator template; refusing compatibility edits")
+    check(ink == ["R0603"] * 6 + ["LED0603"] + ([] if sheet else ["J1", "R1", "D1"]),
+          "unexpected fixture silkscreen")
+    changes.append(f"reposition-ink:{len(ink)}")
     path.write_text("\n".join(output) + "\n", encoding="utf-8", newline="\n")
     return changes
 
@@ -151,6 +192,14 @@ def build(args, tools):
         report["fab"] = fab_audit(tools, dest / "indicator-gerber.zip", ASSETS / "indicator-manufacturing.json",
                                   ASSETS / "indicator-copper.json", dest / "fab", ASSETS / "indicator-pins.json")
         check(report["fab"]["passed"], "manufacturing mismatch; inspect fab/summary.json")
+        from cam_review import screen
+        cam = screen(tools, dest / "indicator-gerber.zip", .20, .15, .15)
+        report["cam"] = cam
+        with (dest / "fab" / "cam.json").open("x", encoding="utf-8") as out:
+            json.dump(cam, out, indent=2)
+        check(cam["gerber_sha256"] == report["fab"]["sha256"]["gerber"]
+              and cam["passed"] and cam["sides"]["top"]["silk_to_mask"] is not None,
+              "fixture CAM mismatch; inspect fab/cam.json")
     with (dest / "result.json").open("x", encoding="utf-8") as output:
         json.dump(report, output, indent=2)
     print(json.dumps(report, indent=2))

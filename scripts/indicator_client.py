@@ -126,6 +126,9 @@ def verify_report(result, initial):
             check(part["footprint"] == board_part["footprint"] and part["uid"] == board_part["uid"],
                   "footprint or pairing mismatch")
     else:
+        check(result["ink"] == [[ref, x, 60, 72, 7, 6] for ref, x in
+                                [("J1", 100), ("R1", 280), ("D1", 460)]],
+              "reference style changed after sync or reopen")
         check(drc_passed(result["pcbDrc"]), "PCB strict DRC failed")
         check(result["pcb"] == result["schematic"], "live device or pin mismatch")
 
@@ -169,4 +172,5 @@ def exercise(client, project, profile):
     return {"version": "4.1.128", "initial": before["pcbDrc"], "imported_once": True,
             "reopened_pcb": reopened["pcbDrc"], "reopened_schematic": reopened["schDrc"],
             "geometry_unchanged": True, "pins_and_device_identity": "match",
+            "reopened_designators_mil": reopened["ink"],
             "pcb_sha256": sha(root / PCB), "schematic_sha256": sha(root / SCH)}

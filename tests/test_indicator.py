@@ -8,11 +8,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "scripts/workbench.py"
+sys.path.insert(0, str(CLI.parent))
 
 
 class IndicatorTests(unittest.TestCase):
     def test_shifted_land_reversed_polarity_and_unplanned_segment(self):
-        sys.path.insert(0, str(CLI.parent))
         from indicator_client import verify_geometry
         import copy
         original = {
@@ -54,7 +54,6 @@ class IndicatorTests(unittest.TestCase):
                 verify_geometry(candidate)
 
     def test_unsafe_preconditions_never_open_sessions(self):
-        sys.path.insert(0, str(CLI.parent))
         from indicator_client import require_idle
 
         class SessionListing:
@@ -82,7 +81,6 @@ class IndicatorTests(unittest.TestCase):
             require_idle(cl)
 
     def test_native_readback_rejects_erased_value_and_wrong_pin(self):
-        sys.path.insert(0, str(CLI.parent))
         from indicator_client import verify_netlist
         pins = json.loads((ROOT / "assets/indicator-pins.json").read_text(encoding="utf-8"))
         native = {ref: {"name": name, "device": "d" + ref, "footprint": "f" + ref,
@@ -92,6 +90,19 @@ class IndicatorTests(unittest.TestCase):
         for changes in ({"name": "RES"}, {"nets": {"1": "GND", "2": "ANODE"}}, {"uid": ""}):
             with self.assertRaises(ValueError):
                 verify_netlist({**native, "R1": {**native["R1"], **changes}})
+
+    def test_only_move_matching_fixture_silk_and_preserve_led_cathode_side(self):
+        from indicator import fixture_silk
+        bar = {"width": 6, "polyType": "NORMAL", "layerId": 3, "netName": "", "locked": False,
+               "path": [-19.69, -19.69, "L", -19.69, 19.69]}
+        for wrong in ({"locked": True}, {"path": [1, 2, "L", 3, 4]}, {"netName": "IN"}):
+            with self.assertRaises(ValueError):
+                fixture_silk("FOOTPRINT", "LED0603", "POLY", dict(bar, **wrong))
+        copper = dict(bar, layerId=1)
+        self.assertIsNone(fixture_silk("FOOTPRINT", "LED0603", "POLY", copper))
+        self.assertEqual(copper["path"], bar["path"])
+        self.assertEqual(fixture_silk("FOOTPRINT", "LED0603", "POLY", bar), "LED0603")
+        self.assertEqual(bar["path"], [-62, -24, "L", -62, 24])
 
     def test_declared_value_visible_to_the_native_client(self):
         data = json.loads((ROOT / "assets/indicator-v4.json").read_text(encoding="utf-8"))
