@@ -130,6 +130,25 @@ def audit(data):
             "min_xh_gap_mm": round(min(gaps), 4), "issues": issues}
 
 
+def run_check(source=None, fault=None):
+    data = json.loads((source or SAMPLE).read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
+    result = audit(data)
+    if fault and not result["passed"]:
+        raise ValueError("the baseline already fails, refusing fault injection")
+    if fault == "timer":
+        data["timers"]["Y_STEP"][2] = "TIM15_CH2"
+    elif fault == "polarity":
+        nets = data["ports"]["J33"]["nets"]
+        nets[0], nets[1] = nets[1], nets[0]
+    elif fault == "gap":
+        for ref in ("J33", "J34"):
+            data["ports"][ref]["xy"][0] -= 1.0
+    if fault:
+        result = audit(data)
+        result["injected"] = fault
+    return result
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     group = p.add_mutually_exclusive_group()
@@ -138,21 +157,7 @@ def main(argv=None):
                        help="mutate only an in-memory copy of the built-in example")
     args = p.parse_args(argv)
     try:
-        data = json.loads((args.input or SAMPLE).read_text(encoding="utf-8-sig"), object_pairs_hook=unique)
-        result = audit(data)
-        if args.fault and not result["passed"]:
-            raise ValueError("the baseline already fails, refusing fault injection")
-        if args.fault == "timer":
-            data["timers"]["Y_STEP"][2] = "TIM15_CH2"
-        elif args.fault == "polarity":
-            nets = data["ports"]["J33"]["nets"]
-            nets[0], nets[1] = nets[1], nets[0]
-        elif args.fault == "gap":
-            for ref in ("J33", "J34"):
-                data["ports"][ref]["xy"][0] -= 1.0
-        if args.fault:
-            result = audit(data)
-            result["injected"] = args.fault
+        result = run_check(args.input, args.fault)
     except (OSError, ValueError, RecursionError) as exc:
         p.exit(2, f"Cannot check motion data: {exc}\n")
     print(json.dumps(result, indent=2, allow_nan=False))
@@ -161,4 +166,3 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
-

@@ -150,14 +150,18 @@ def install(keys, root, archive_dir=None):
         lock.rmdir()
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_arguments(parser, *, inherit_tools_dir=False):
     parser.add_argument("--tools", nargs="+", choices=list(TOOLS), default=["eprj3", "copper"])
     codex_dir = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
-    parser.add_argument("--tools-dir", type=Path, default=codex_dir / "easyeda-tools")
+    parser.add_argument("--tools-dir", type=Path, default=argparse.SUPPRESS if inherit_tools_dir else codex_dir / "easyeda-tools")
     parser.add_argument("--archive-dir", type=Path,
                         help="Offline cache: <tool>-<commit>.zip (api-docs uses api-<commit>.zip)")
     parser.add_argument("--apply", action="store_true", help="Download and install the listed tools.")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_arguments(parser)
     args = parser.parse_args(argv)
     keys = list(dict.fromkeys(args.tools))
     root = args.tools_dir.expanduser().resolve()

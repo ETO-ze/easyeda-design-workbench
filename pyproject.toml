@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "easyeda-design-workbench"
+version = "0.1.0"
+description = "Agent-friendly EasyEDA Pro project, PCB, mechanical and manufacturing checks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.optional-dependencies]
+pcb = ["shapely>=2,<3"]
+mcp = ["mcp>=1.27,<2"]
+
+[project.scripts]
+eda-wb = "easyeda_workbench.cli:main"
+easyeda-workbench = "easyeda_workbench.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ETO-ze/easyeda-design-workbench"
+Documentation = "https://github.com/ETO-ze/easyeda-design-workbench/blob/main/references/agents-cli.md"
+
+[tool.setuptools]
+packages = ["easyeda_workbench", "easyeda_workbench.scripts"]
+package-dir = {easyeda_workbench = "."}
+include-package-data = false
+
+[tool.setuptools.package-data]
+easyeda_workbench = ["assets/*.json", "assets/robobridge/motion-b1.json", "scripts/*.js"]

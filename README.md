@@ -1,6 +1,48 @@
 # EasyEDA Design Workbench · 嘉立创 EDA 设计工作台
 
-用 Codex 设计和检查嘉立创 EDA 专业版工程。先用引脚分配表、连接器尺寸和电气限制描述需求，再对照原理图、PCB 和实际导出文件复查。已有工程可通过官方 Gateway 或 V4 原生 CLI 读回，离线示例只需 Python 即可开始。
+用命令行或编程 Agent 核对嘉立创 EDA 专业版工程。给出引脚分配、安装孔和制程要求，逐项检查网表、PCB、装配尺寸与生产文件。支持普通终端、项目指令文件和可选的本地 MCP 服务。
+
+[安装 CLI](#安装-cli) · [接入 Agent](#接入-agent) · [四轴机器人案例](#四轴机器人案例) · [按任务选择](#按任务选择) · [完整命令与 MCP 示例](references/agents-cli.md) · [选型与兼容性](references/toolchain.md)
+
+## 安装 CLI
+
+需要 Python 3.10 或更新版本。建议在已激活的虚拟环境中安装。以下命令从 GitHub 源码安装，无需在 PyPI 查找同名包。
+
+```sh
+git clone https://github.com/ETO-ze/easyeda-design-workbench.git
+cd easyeda-design-workbench
+python -m pip install .
+eda-wb --version
+eda-wb selftest
+eda-wb --json motion
+```
+
+最后两条命令无需打开 EDA 或连接网络。自检验证 6 个正反例。四轴示例会返回 8 个定时器、16 组接口和 2.40 mm 的最小插座间距。完整命令 `easyeda-workbench` 和短命令 `eda-wb` 等价。只想在仓库里试用可直接运行 `python cli.py selftest`。
+
+## 接入 Agent
+
+**能调用终端的 Agent** 可以直接读 `eda-wb --json commands` 获取命令及写入范围。结果包含 `ok`、`exit_code`、`data` 和 `diagnostics`。用 `eda-wb agent list` 查看可选模板，在自己的板卡工程目录中预览或新建规则。
+
+| Agent | 预览项目规则 | 目标文件 |
+|---|---|---|
+| Codex | `eda-wb agent init codex` | `AGENTS.md` |
+| Claude Code | `eda-wb agent init claude` | `CLAUDE.md` |
+| Gemini CLI | `eda-wb agent init gemini` | `GEMINI.md` |
+| Cursor | `eda-wb agent init cursor` | `.cursor/rules/easyeda-workbench.mdc` |
+| GitHub Copilot | `eda-wb agent init copilot` | `.github/copilot-instructions.md` |
+| OpenCode | `eda-wb agent init opencode` | `AGENTS.md` |
+| Cline | `eda-wb agent init cline` | `.clinerules/easyeda-workbench.md` |
+| 其他支持 AGENTS.md 的工具 | `eda-wb agent init generic` | `AGENTS.md` |
+
+例如在板卡工程根目录执行 `eda-wb agent init claude --write`。省略 `--write` 只预览。已有同名文件且内容不同时，命令保留原文并给出可以合并的内容。共用 `AGENTS.md` 的客户端只需生成一次。各客户端的规则加载方式与官方文档见 [接入说明](references/agents-cli.md#项目指令)。
+
+**支持 MCP 的 Agent** 可在本仓库安装 `python -m pip install ".[mcp]"`，再用 `eda-wb agent mcp-config cursor` 打印配置片段。将 `cursor` 换成上表的其他标识即可生成对应格式。服务通过 `eda-wb mcp` 使用本地标准输入输出，默认只能检查内置案例和传入数据。此命令与探测嘉立创桌面客户端的 `eda-wb native --mcp` 分工不同。[查看配置和固定 PCB 版本的方法](references/agents-cli.md#本地-mcp)
+
+可以把下面这段任务直接交给 Agent。
+
+> 先运行 `eda-wb --json selftest`，再运行 `eda-wb --json motion --fault polarity`。指出哪个插座的哪两针调换了，分别应该是什么网络。只使用内置样例，不修改我的工程。
+
+## 四轴机器人案例
 
 **[从双轴到四轴，机器人控制板怎样扩展？](references/robobridge-g4.md)** 这一版 RoboBridge G4 将两路电机接口扩展到四路，保留编码器和限位，增加双 CAN FD、USB-C 和现场采集。案例记录了选定时器、排插座、核对针序和修正丝印的过程，附正反面板图和可运行的故障示例。
 
@@ -25,7 +67,7 @@ python scripts/workbench.py motion --fault gap
 
 两次原生 DRC 都能在同步后通过，但实际丝印与阻焊开窗的矢量相交面积从 **0.794 mm²** 降到 **0**，最小间距变为 **0.233 mm**。图由真实演示板 Gerber 渲染，未叠加钻孔，不能用颜色判断孔型。[重跑检查、最近点与限制](references/pcb-review.md#cam) · [定位同步后丢失的样式](references/native-v4.md#ink)
 
-## 从哪里开始
+## 用 Codex Skill 或连接桌面版
 
 有 Python 3.10+ 即可运行环境自检、焊盘网名和安装孔检查。Windows 中可把以下 `python` 换成 `py`。要在 Codex 中以 skill 使用，将本仓库克隆到自己的技能目录，默认是 `~/.codex/skills/easyeda-design-workbench`（PowerShell 示例）；也可以克隆到普通目录，直接使用命令行。
 
@@ -66,7 +108,7 @@ python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --
 
 ## 按任务选择
 
-| 我想做什么 | 入口（均接在 `python scripts/workbench.py` 后） | 输出能证明什么 |
+| 我想做什么 | 入口（接在 `eda-wb` 或 `python scripts/workbench.py` 后） | 输出能证明什么 |
 |---|---|---|
 | 试跑四轴机器人案例 | [`motion`](references/robobridge-g4.md) | 用 B1 摘录核对 8 个定时器、16 组接口、许可引脚和 XH 名义间隙。可加 `--fault timer`、`--fault polarity` 或 `--fault gap`。 |
 | 知道现在能做到哪一步 | `doctor` | 本机工具是否在盘、回环桥和窗口状态；不会把“有进程”报成“可写当前板”。 |

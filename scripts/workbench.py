@@ -22,8 +22,8 @@ def add_shell_size_options(parser):
     parser.add_argument("--tolerance-mm", required=True, help="absolute, inclusive per-axis tolerance")
 
 
-def run(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def make_parser(prog=None):
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__)
     root = Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
     parser.add_argument("--tools-dir", type=Path, default=root / "easyeda-tools")
     sub = parser.add_subparsers(dest="action", required=True)
@@ -87,6 +87,11 @@ def run(argv=None):
     cam.add_argument("--stroke-mm", type=float, required=True, help="minimum drawn ink stroke")
     for command in (pins, review, fab, cam):
         command.add_argument("--expect-sha256", action="append", help="approved SHA-256 of the entire source or Gerber ZIP")
+    return parser, sub
+
+
+def run(argv=None):
+    parser, _ = make_parser()
     args = parser.parse_args(argv)
     expected = getattr(args, "expect_sha256", None)
     if expected:

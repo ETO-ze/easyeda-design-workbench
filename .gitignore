@@ -14,3 +14,6 @@ __pycache__/
 /.integration-tools/
 /copper-cases/
 /trial/
+/build/
+/dist/
+/*.egg-info/
