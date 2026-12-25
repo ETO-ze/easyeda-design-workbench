@@ -9,6 +9,7 @@ description: 用于嘉立创 EDA 专业版（EasyEDA Pro/JLCEDA）原理图、PC
 
 ## 先选入口
 
+- 四轴机器人、定时器复用、接口针序或 XH 排布示例见 [RoboBridge G4](references/robobridge-g4.md)。运行 `python scripts/workbench.py motion` 可离线检查 B1 数据摘录。该命令只核对约定字段，不读取用户的 PCB。
 - V3（如 3.2.91）：用现有 Gateway；不要用 V4 CLI 在旧客户端试探，或直接打开唯一的旧工程。多窗口先 `python scripts/workbench.py context` 列 ID，再 `python scripts/workbench.py context --window ID`。未确认目标、父工程、文档类型或备份时保持只读。
 - V4 原生 CLI/MCP、安装或隔离实测：先读[原生控制与排障](references/native-v4.md)，按需读取已安装的同级 `easyeda-cli`。运行 `python scripts/workbench.py native --mcp --require-connected`。注册 ≠ 加载 ≠ 桥就绪 ≠ 命中工程。固定会话和绝对路径后才用 `--inspect`，文档 UUID 与类型正确再加 `--drc pcb --document UUID`。旧版不要套用。禁止在同一工程同时开两条写通道。
 - 新设计、改板、评审或准备投板：读[PCB 设计和逐项验收](references/pcb-review.md)。从独立需求建立引脚、机械与制程约束；看供电及回流，再查布线和输出。不要把 DRC=0、旧 ERC 只有 true、6 mil 或任一检查得分解释成可以下单。

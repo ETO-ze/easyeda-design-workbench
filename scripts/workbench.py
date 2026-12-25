@@ -61,6 +61,10 @@ def run(argv=None):
     review.add_argument("--rules", type=Path, required=True, help="explicit rule profile with units")
     review.add_argument("--contract", type=Path, help="also compare independent designator → pin → net intent")
     review.add_argument("--prepare-fab", type=Path, help="new directory for unconfirmed geometry/pad templates")
+    motion = sub.add_parser("motion", help="check the RoboBridge B1 four-axis example offline")
+    motion_source = motion.add_mutually_exclusive_group()
+    motion_source.add_argument("--input", type=Path, help="JSON using the B1 case schema")
+    motion_source.add_argument("--fault", choices=("timer", "polarity", "gap"))
     mech = sub.add_parser("mechanics", help="compare measured mechanical features against intent")
     mech.add_argument("intent", type=Path)
     mech.add_argument("measured", type=Path)
@@ -130,6 +134,12 @@ def run(argv=None):
         cmd = py + [HERE / "check_pcb_pins.py", args.source, args.contract, "--pcb", args.pcb]
         if expected is not None:
             cmd += ["--expect-sha256", expected]
+    elif args.action == "motion":
+        cmd = py + [HERE / "check_motion.py"]
+        if args.input:
+            cmd += ["--input", args.input.resolve()]
+        if args.fault:
+            cmd += ["--fault", args.fault]
     elif args.action == "mechanics":
         cmd = py + [HERE / "check_mechanics.py", args.intent, args.measured]
     elif args.action == "shell-size":

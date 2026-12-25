@@ -1,6 +1,17 @@
 # EasyEDA Design Workbench · 嘉立创 EDA 设计工作台
 
-面向 Codex 的嘉立创 EDA 专业版社区工具。**原理图接对了吗？外壳开孔对得上吗？导出的铜真的连通了吗？** 这三件事分开验：已有工程可走官方 Gateway，没有编辑器也能生成草稿、运行离线检查。
+用 Codex 设计和检查嘉立创 EDA 专业版工程。先用引脚分配表、连接器尺寸和电气限制描述需求，再对照原理图、PCB 和实际导出文件复查。已有工程可通过官方 Gateway 或 V4 原生 CLI 读回，离线示例只需 Python 即可开始。
+
+**[从双轴到四轴，机器人控制板怎样扩展？](references/robobridge-g4.md)** 这一版 RoboBridge G4 将两路电机接口扩展到四路，保留编码器和限位，增加双 CAN FD、USB-C 和现场采集。案例记录了选定时器、排插座、核对针序和修正丝印的过程，附正反面板图和可运行的故障示例。
+
+[![RoboBridge G4 四轴版顶面，点击查看双轴和四轴对比及检查过程](assets/robobridge/b1-top.png)](references/robobridge-g4.md)
+
+在仓库根目录运行下面两条命令即可复现一次布局评审。第一条通过，第二条在内存里把一组接口左移 1 mm，报告 J31 与 J33 的外壳间隙从 2.40 mm 降到 1.40 mm，低于项目设定的 2.00 mm。反例会返回退出码 1，不改工程。
+
+```sh
+python scripts/workbench.py motion
+python scripts/workbench.py motion --fault gap
+```
 
 本项目由社区维护，不是嘉立创官方产品。不捆绑桌面客户端，不要求上传工程，也不把旧版专业版自动升级为 V4。适配器和版本选择见[选型与兼容性](references/toolchain.md)。
 
@@ -57,6 +68,7 @@ python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --
 
 | 我想做什么 | 入口（均接在 `python scripts/workbench.py` 后） | 输出能证明什么 |
 |---|---|---|
+| 试跑四轴机器人案例 | [`motion`](references/robobridge-g4.md) | 用 B1 摘录核对 8 个定时器、16 组接口、许可引脚和 XH 名义间隙。可加 `--fault timer`、`--fault polarity` 或 `--fault gap`。 |
 | 知道现在能做到哪一步 | `doctor` | 本机工具是否在盘、回环桥和窗口状态；不会把“有进程”报成“可写当前板”。 |
 | V4 本机 CLI 与 MCP | `native --mcp --require-connected` | 探测真实 MCP 握手与 doctor，比较桥版本。默认使用个人固定的客户端清单，也可加 `--exe`。 |
 | V4 在线只查当前页 | `native --session ID --project 绝对路径 --inspect` | 核实会话、工程与文档；`--drc pcb --document UUID` 对指定页检查，不自动切换。 |
@@ -79,6 +91,7 @@ python scripts/workbench.py review offline-trial/indicator-lab/pcb/PCB1.epcb2 --
 
 | 实测对象 | 结果 |
 |---|---|
+| [RoboBridge G4 B1](references/robobridge-g4.md) | 四轴版在 V4 保存重开后，原理图和 PCB 严格检查通过，飞线为 0。仓库可重跑选定接口的离线检查。六层铜连通复核为本案例的独立记录。 |
 | V4 原生联调 | 4.1.128 测试工程保存重开后，两侧严格检查均为 true 且明细为空；6 焊盘、3 物理镀孔与预期一致。保留未覆铜警告；不证明实物功能。 |
 | 官方离线生成器 · LED 小板 | 生成 1 页、4 个器件、4 个网络的原理图和 4 个封装的 PCB。独立核对 8 个引脚；初排后尚有 3 个多焊盘网络待布。 |
 | 焊盘分配 | 在一个旧版导出样本上核对 11 个指定焊盘；错误网名的反例可复现。仓库测试使用合成数据，不发布原始工程。 |
@@ -93,8 +106,13 @@ node --test tests/current-document.test.cjs tests/indicator-session.test.cjs
 
 CI 在 Windows/Linux 运行离线测试，并在 Linux 用固定工具重新生成两种示例、运行上游铜层正反例及本仓库的制造包测试（正常、断线、镀孔不明、预期网名错误）。它不连接真实桌面或验证实物板。已安装铜层工具时可用 `python -B tests/integration_fab.py --tools-dir 你的工具目录` 重跑后四例。 矢量 CAM 另有 21 个合成用例，运行 `python -B tests/integration_cam.py --tools-dir 你的工具目录`；另用实际导出物做版本回归。
 
-## 能做什么优化
+## 从案例选择检查方法
 
-比如要改一块带 OLED、USB-C 和三色状态灯的载板，可以先让工作台列出“模块焊盘号 → GPIO → 网络 → 外设引脚”，再让它把孔位和 USB 开口固定下来。这样到了布局阶段，连接器转了 180°、接口网名对调、或者孔径输入错了单位，都有专门的检查，不必靠截图猜。最后再用实际导出的铜层检查走线；本工作台不会把正确的网名当成布线完成。
+| 遇到的问题 | 可以复用的做法 |
+|---|---|
+| 两根轴单独正常，同时运转却不能各自调速 | [检查定时器分配](references/robobridge-g4.md#运行示例)。将独立脉冲发生器和编码器分别归到计数器实例，找出共用周期的通道 |
+| 电路图正确，接线后插头却拔不下来 | [按外壳宽度计算间隙](references/robobridge-g4.md#布局取舍)，再检查 [StopKey 的开孔与装配基准](references/stopkey-r1.md) |
+| 正负端子接反，网名集合却完全相同 | 用 `motion --fault polarity` 查看 J33 的逐针差异。自己的工程可用 [`pins` 和独立针脚表](references/pcb-review.md) |
+| DRC 通过，位号仍可能被开窗裁掉 | [对比 U11 的两次实际输出](references/robobridge-g4.md#丝印复盘)。改完丝印要重新导出并复查，不能沿用旧制造包 |
 
 工作台原创代码采用 [MIT](LICENSE)。外部工具分别来自[嘉立创官方](https://github.com/easyeda)和[社区铜层检查项目](https://github.com/zsy-smu/easyeda-pcb-design)，按固定版本按需下载，各自保留上游许可。

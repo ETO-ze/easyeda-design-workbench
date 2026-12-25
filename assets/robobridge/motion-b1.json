@@ -1,0 +1,42 @@
+{
+  "board": "RoboBridge-G4-B1",
+  "frame": "top-left / top view / x right / y down / mm",
+  "timers": {
+    "X_STEP": [10, "PF9", "TIM15_CH1", "AF3"],
+    "XA": [20, "PA0", "TIM5_CH1", "AF2"],
+    "XB": [21, "PA1", "TIM5_CH2", "AF2"],
+    "Y_STEP": [34, "PB2", "TIM20_CH1", "AF3"],
+    "YA": [28, "PA6", "TIM3_CH1", "AF2"],
+    "YB": [29, "PA7", "TIM3_CH2", "AF2"],
+    "Z_STEP": [47, "PB10", "TIM2_CH3", "AF1"],
+    "ZA": [40, "PE9", "TIM1_CH1", "AF2"],
+    "ZB": [42, "PE11", "TIM1_CH2", "AF2"],
+    "A_STEP": [67, "PC8", "TIM8_CH3", "AF4"],
+    "AA": [59, "PD12", "TIM4_CH1", "AF2"],
+    "AB": [60, "PD13", "TIM4_CH2", "AF2"]
+  },
+  "ports": {
+    "J31": {"xy": [16.35, 114.0], "rotation": 90, "nets": ["5VS", "XA_H", "XB_H", "XZ_H", "GND"]},
+    "J32": {"xy": [16.35, 106.4], "rotation": 90, "nets": ["XL1", "GND", "XL2"]},
+    "J33": {"xy": [34.9, 114.0], "rotation": 90, "nets": ["5VS", "XP_OD", "5VS", "XD_OD", "5VS", "XE_OD"]},
+    "J34": {"xy": [34.9, 106.4], "rotation": 90, "nets": ["GND", "XP_T", "XD_T", "XE_T"]},
+    "J41": {"xy": [58.85, 114.0], "rotation": 90, "nets": ["5VS", "YA_H", "YB_H", "YZ_H", "GND"]},
+    "J42": {"xy": [58.85, 106.4], "rotation": 90, "nets": ["YL1", "GND", "YL2"]},
+    "J43": {"xy": [77.4, 114.0], "rotation": 90, "nets": ["5VS", "YP_OD", "5VS", "YD_OD", "5VS", "YE_OD"]},
+    "J44": {"xy": [77.4, 106.4], "rotation": 90, "nets": ["GND", "YP_T", "YD_T", "YE_T"]},
+    "J51": {"xy": [101.35, 114.0], "rotation": 90, "nets": ["5VS", "ZA_H", "ZB_H", "ZZ_H", "GND"]},
+    "J52": {"xy": [101.35, 106.4], "rotation": 90, "nets": ["ZL1", "GND", "ZL2"]},
+    "J53": {"xy": [119.9, 114.0], "rotation": 90, "nets": ["5VS", "ZP_OD", "5VS", "ZD_OD", "5VS", "ZE_OD"]},
+    "J54": {"xy": [119.9, 106.4], "rotation": 90, "nets": ["GND", "ZP_T", "ZD_T", "ZE_T"]},
+    "J61": {"xy": [143.85, 114.0], "rotation": 90, "nets": ["5VS", "AA_H", "AB_H", "AZ_H", "GND"]},
+    "J62": {"xy": [143.85, 106.4], "rotation": 90, "nets": ["AL1", "GND", "AL2"]},
+    "J63": {"xy": [162.4, 114.0], "rotation": 90, "nets": ["5VS", "AP_OD", "5VS", "AD_OD", "5VS", "AE_OD"]},
+    "J64": {"xy": [162.4, 106.4], "rotation": 90, "nets": ["GND", "AP_T", "AD_T", "AE_T"]}
+  },
+  "enable": {
+    "J13": {"1": "RUN_N", "2": "GND"},
+    "U16": {"1": "RUN_N", "19": "IO_ARM_N"},
+    "U18": {"1": "RUN_N", "19": "ARM_N"},
+    "U19": {"1": "RUN_N", "19": "ARM_N"}
+  }
+}
